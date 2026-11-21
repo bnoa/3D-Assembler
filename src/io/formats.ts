@@ -33,7 +33,7 @@ function inlineGltf(text: string, given: Map<string, Uint8Array>): string {
   try { j = JSON.parse(text) as GltfJson; } catch { return text; }
   for (const part of outsideParts(j)) {
     const data = given.get(decodeURIComponent(part.uri!).split(/[\/]/).pop()!.toLowerCase());
-    if (!data) throw new Error('Fichier de données binaires manquant : ' + part.uri);
+    if (!data) throw new Error(`Missing binary data file: ${part.uri}`);
     let bin = '';
     for (let i = 0; i < data.length; i += 0x8000) bin += String.fromCharCode(...data.subarray(i, i + 0x8000));
     part.uri = 'data:application/octet-stream;base64,' + btoa(bin);
@@ -63,7 +63,7 @@ export const IMPORT_ACCEPT = '.3mf,.stl,.obj,.mtl,.ply,.glb,.gltf,.bin,.wrl,.png
 export type ExportFormat = '3mf' | 'stl' | 'obj' | 'ply' | 'gltf' | 'glb';
 
 export const EXPORT_FORMATS: { id: ExportFormat; label: string }[] = [
-  { id: '3mf', label: '3MF (recommandé)' },
+  { id: '3mf', label: '3MF (recommended)' },
   { id: 'stl', label: 'STL' },
   { id: 'obj', label: 'OBJ' },
   { id: 'ply', label: 'PLY' },
@@ -145,7 +145,7 @@ export async function importFile(file: File, opts: { mtl?: string; companions?: 
       return gltfObjects(name, gltf.scene);
     }
     default:
-      throw new Error(`Format non pris en charge : .${ext}`);
+      throw new Error(`Unsupported format: .${ext}`);
   }
 }
 
@@ -198,7 +198,7 @@ function objectToMesh(root: Object3D, yUp: boolean): MeshData {
     const g = m.geometry.clone().applyMatrix4(m.matrixWorld);
     parts.push(geometryToMesh(g));
   });
-  if (!parts.length) throw new Error('Aucun objet 3D trouvé dans ce fichier.');
+  if (!parts.length) throw new Error('No 3D object found in this file.');
   return merged(parts);
 }
 
@@ -224,7 +224,7 @@ function gltfObjects(name: string, scene: Object3D): ImportedObject[] {
     const own = m.name && !/^mesh_d+(_d+)?$/.test(m.name) ? m.name : '';
     out.push({ name: own || name + (out.length ? ' ' + (out.length + 1) : ''), mesh, color });
   });
-  if (!out.length) throw new Error('Aucun objet 3D trouvé dans ce fichier.');
+  if (!out.length) throw new Error('No 3D object found in this file.');
   return out;
 }
 
@@ -273,7 +273,7 @@ export interface ExportItem {
   color: string;
   faceColors?: Uint32Array;
   texture?: ObjectTexture;
-  /** 3MF only: 3D Builder's material (Réaliste, Translucide…). */
+  /** 3MF only: 3D Builder's material (Realistic, Translucent…). */
   material?: Material;
 }
 

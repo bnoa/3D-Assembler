@@ -42,7 +42,7 @@ export async function toManifold(mesh: MeshData): Promise<Manifold> {
     if (solid.status() !== 'NoError') {
       const status = solid.status();
       solid.delete();
-      throw new SolidError(`Objet non valide (${status}). Réparez-le avant cette opération.`);
+      throw new SolidError(`Invalid object (${status}). Repair it before this operation.`);
     }
   }
   return solid;

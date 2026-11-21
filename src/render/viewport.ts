@@ -37,11 +37,11 @@ interface Entry {
   outline: LineSegments<BufferGeometry, LineBasicMaterial> | null;
   /** Textured faces, one mesh per image, drawn over the object. */
   overlays: Mesh<BufferGeometry, MeshStandardMaterial>[];
-  /** Triangle edges drawn over the faces (Rendu filaire), built when first shown. */
+  /** Triangle edges drawn over the faces (Wireframe), built when first shown. */
   wire?: LineSegments<WireframeGeometry, LineBasicMaterial> | null;
 }
 
-/** 3D Builder's "Rendu filaire": the faces stay, their triangle edges are drawn over them. */
+/** 3D Builder's "Wireframe": the faces stay, their triangle edges are drawn over them. */
 function wireOf(geo: BufferGeometry): LineSegments<WireframeGeometry, LineBasicMaterial> {
   const w = new LineSegments(new WireframeGeometry(geo), new LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }));
   w.raycast = () => {}; // never picked: clicks go to the faces
@@ -51,7 +51,7 @@ function wireOf(geo: BufferGeometry): LineSegments<WireframeGeometry, LineBasicM
 const GHOST_COLOR = '#7fa6e6';
 const SELECT_COLOR = 0x8fd0ff;
 
-/** Translucide: the distance over which light keeps the object's colour (see TRANSLUCENT_K), mm. */
+/** Translucent: the distance over which light keeps the object's colour (see TRANSLUCENT_K), mm. */
 const TRANSLUCENT_DISTANCE = 1000 / TRANSLUCENT_K;
 const INVALID_COLOR = '#d9534f';
 
@@ -126,7 +126,7 @@ export class Viewport {
     });
     this.scene.add(this.gizmo.getHelper());
 
-    // Soft studio environment for reflections (metal, gloss); toggled by "Reflets".
+    // Soft studio environment for reflections (metal, gloss); toggled by "Reflections".
     const pmrem = new PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.45;
@@ -285,7 +285,7 @@ export class Viewport {
   // --- list focus -------------------------------------------------------------------------------
 
   /**
-   * As in 3D Builder, clicking an object in the Éléments list shows it through the others: every
+   * As in 3D Builder, clicking an object in the Items list shows it through the others: every
    * other object is drawn translucent blue while the pointer stays on the list.
    */
   private focusId: number | null = null;
@@ -308,7 +308,7 @@ export class Viewport {
 
   private createEntry(obj: SceneObject): Entry {
     const geo = toGeometry(obj.mesh, this.settings.smoothing, obj.faceColors, obj.color);
-    // Physical material: Translucide needs transmission and attenuation (the others leave them off).
+    // Physical material: Translucent needs transmission and attenuation (the others leave them off).
     const mat = new MeshPhysicalMaterial({ color: obj.color, roughness: 0.55, metalness: 0.05, side: DoubleSide });
     const mesh = new Mesh(geo, mat);
     mesh.castShadow = true;
@@ -344,7 +344,7 @@ export class Viewport {
     m.wireframe = false;
     if (s.wireframe && !e.wire) { e.wire = wireOf(e.mesh.geometry); e.mesh.add(e.wire); }
     if (e.wire) e.wire.visible = s.wireframe;
-    // 3D Builder's materials: Simple, Réaliste (Mat–Brillant, Métallique), Translucide (coloured
+    // 3D Builder's materials: Simple, Realistic (Mat–Glossy, Metallic), Translucent (coloured
     // glass whose tint deepens with the thickness crossed, as its 3MF attenuation describes).
     const mat = materialOf(e.obj.material);
     const pm = m as MeshPhysicalMaterial;
@@ -378,7 +378,7 @@ export class Viewport {
       o.material.emissive.set(selected ? '#1d3a52' : '#000000');
       o.material.envMapIntensity = s.reflections ? 1 : 0;
     }
-    // Rayon X (as 3D Builder): the objects not selected turn translucent blue, the selection stays.
+    // X-ray (as 3D Builder): the objects not selected turn translucent blue, the selection stays.
     const xray = s.xray && !selected;
     if (xray || (((this.focusId !== null && e.obj.id !== this.focusId) || (this.modeKeep && !this.modeKeep.has(e.obj.id))) && !s.xray)) {
       // Another object is focused from the list: translucent blue so it shows through.
@@ -586,7 +586,7 @@ export class Viewport {
     return null;
   }
 
-  /** "Sélection temporaire": clicks add to (or remove from) the selection instead of replacing it. */
+  /** "Temporary selection": clicks add to (or remove from) the selection instead of replacing it. */
   additiveSelect = false;
 
   /** World ray under the pointer. */
@@ -652,7 +652,7 @@ export class Viewport {
         down.wasSelected = true;
         this.startDrag(ev, [...this.doc.selection]);
       } else if (hit !== null && !ev.ctrlKey && !ev.shiftKey) {
-        // Additive selection ("Sélection temporaire"): a click adds the object to the selection.
+        // Additive selection ("Temporary selection"): a click adds the object to the selection.
         this.onPick(hit, this.additiveSelect);
         this.startDrag(ev, this.additiveSelect ? [...this.doc.selection] : [hit]);
       }
@@ -730,7 +730,7 @@ export class Viewport {
   }
 
   /**
-   * Mouse-move options from the settings, as 3D Builder: "Alignement" (on by default) and
+   * Mouse-move options from the settings, as 3D Builder: "Snap" (on by default) and
    * collisions. Holding Shift inverts the snapping, as 3D Builder's help says (its code only
    * suspends it), and suspends collisions.
    */
@@ -829,7 +829,7 @@ export class Viewport {
   // --- camera ------------------------------------------------------------------------------------
 
   /**
-   * Frames a box (or the plate when null) from the front, as 3D Builder's "Centrer la vue": the
+   * Frames a box (or the plate when null) from the front, as 3D Builder's "Center view": the
    * view direction is reset and the camera glides there in 0.75 s (at once with `instant`).
    */
   frame(box: { min: Vec3; max: Vec3 } | null, instant = false): void {

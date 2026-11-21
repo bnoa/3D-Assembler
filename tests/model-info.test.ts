@@ -6,7 +6,7 @@ import { makePrimitive } from '../src/geometry/primitives';
 
 (globalThis as unknown as { DOMParser: unknown }).DOMParser = DOMParser;
 
-describe('3MF model metadata ("À propos de ce modèle")', () => {
+describe('3MF model metadata ("About this model")', () => {
   it('writes and reads back title, designer, copyright, licence terms and description', () => {
     const info = { title: 'Support <casque>', designer: 'Atelier', copyright: '© 2026', licenseTerms: 'CC BY 4.0', description: 'Ligne 1\nLigne 2 & fin' };
     const back = read3MFInfo(write3MF([{ name: 'cube', mesh: makePrimitive('cube'), color: '#21bb4c' }], 'scène', info));

@@ -20,38 +20,38 @@ export interface SceneObject {
   selfIntersections?: number;
   /** Painted colour per face (0xRRGGBB), aligned with mesh triangles; NO_PAINT = object colour. */
   faceColors?: Uint32Array;
-  /** 3D Builder's material (Pinceau > Matériau); absent = Simple. */
+  /** 3D Builder's material (Paint > Material); absent = Simple. */
   material?: Material;
   /** Real textures (wallpaper, stickers, 3MF textures), aligned with mesh triangles. */
   texture?: ObjectTexture;
 }
 
 /**
- * 3D Builder's material types: Aucun(e) (no material: the object loses its colour), Simple (a
- * colour), Réaliste (colour, Mat–Brillant, Métallique) and Translucide (colour, Mat–Brillant).
+ * 3D Builder's material types: None (no material: the object loses its colour), Simple (a
+ * colour), Realistic (colour, Mat–Glossy, Metallic) and Translucent (colour, Mat–Glossy).
  */
 export type MaterialKind = 'none' | 'simple' | 'realistic' | 'translucent';
 export interface Material {
   kind: MaterialKind;
-  /** The Mat–Brillant slider, 0 to 1 (3MF roughness = 1 − gloss). */
+  /** The Mat–Glossy slider, 0 to 1 (3MF roughness = 1 − gloss). */
   gloss: number;
   metallic: boolean;
 }
 export const MATERIALS: { id: MaterialKind; label: string }[] = [
-  { id: 'none', label: 'Aucun(e)' },
+  { id: 'none', label: 'None' },
   { id: 'simple', label: 'Simple' },
-  { id: 'realistic', label: 'Réaliste' },
-  { id: 'translucent', label: 'Translucide' },
+  { id: 'realistic', label: 'Realistic' },
+  { id: 'translucent', label: 'Translucent' },
 ];
 export const SIMPLE: Material = { kind: 'simple', gloss: 0.5, metallic: false };
-/** 3D Builder's Réaliste presets (colours and settings read from its 3MF files). */
+/** 3D Builder's Realistic presets (colours and settings read from its 3MF files). */
 export const METAL_PRESETS: { name: string; color: string }[] = [
-  { name: 'Argent', color: '#f5f0f0' },
-  { name: 'Aluminium', color: '#b0a6a6' },
-  { name: 'Titane', color: '#85877e' },
-  { name: 'Cuivre', color: '#b36143' },
+  { name: 'Silver', color: '#f5f0f0' },
+  { name: 'Aluminum', color: '#b0a6a6' },
+  { name: 'Titanium', color: '#85877e' },
+  { name: 'Copper', color: '#b36143' },
   { name: 'Bronze', color: '#de9c29' },
-  { name: 'Or', color: '#dbb22c' },
+  { name: 'Gold', color: '#dbb22c' },
 ];
 /** The presets are metallic with roughness 0.25 (slider at 0.75). */
 export const METAL_PRESET_GLOSS = 0.75;
@@ -73,7 +73,7 @@ export function materialOf(m: unknown): Material {
 }
 
 /**
- * Translucide in 3MF, as 3D Builder writes it: the colour becomes an attenuation per channel,
+ * Translucent in 3MF, as 3D Builder writes it: the colour becomes an attenuation per channel,
  * a = −ln(linear colour) × 24.052 (fitted on its files: grey #7F7F7F gives 37.2852), and the base
  * colour is written white. The tint therefore deepens with the thickness crossed.
  */
@@ -105,7 +105,7 @@ export const PALETTE = ['#3cb55a', '#3c8fd6', '#e0863a', '#c94f4f', '#8a5cc7', '
 
 type Listener = () => void;
 
-/** 3MF model metadata, as 3D Builder's "À propos de ce modèle". */
+/** 3MF model metadata, as 3D Builder's "About this model". */
 export interface ModelInfo {
   title: string;
   designer: string;
@@ -117,7 +117,7 @@ export interface ModelInfo {
 export const emptyInfo = (): ModelInfo => ({ title: '', designer: '', copyright: '', licenseTerms: '', description: '' });
 
 export class SceneDocument {
-  name = 'Nouvelle scène';
+  name = 'New scene';
   info: ModelInfo = emptyInfo();
   objects: SceneObject[] = [];
   selection = new Set<number>();
@@ -219,7 +219,7 @@ export class SceneDocument {
     this.emit();
   }
 
-  reset(name = 'Nouvelle scène'): void {
+  reset(name = 'New scene'): void {
     this.objects = [];
     this.selection.clear();
     this.undoStack = [];
@@ -257,7 +257,7 @@ export class SceneDocument {
     const id = this.nextId++;
     const obj: SceneObject = {
       id,
-      name: opts.name ?? `Objet${id}`,
+      name: opts.name ?? `Object${id}`,
       mesh,
       color: opts.color ?? this.nextColor(),
       position,

@@ -183,8 +183,8 @@ input, select { font: inherit; }
   .modebar input[type="range"] { width: 140px; }
 }
 
-/* Ajouter panel (recent files, load object / image, camera) and recent home tiles */
-/* Ajouter: flyout over the scene, as 3D Builder's panel. */
+/* Add panel (recent files, load object / image, camera) and recent home tiles */
+/* Add: flyout over the scene, as 3D Builder's panel. */
 .add-flyout { position: fixed; z-index: 50; top: 11%; left: 10.7%; width: 300px; bottom: 13%; background: var(--panel); color: var(--text); border: 1px solid var(--panel-border); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; padding: 8px 16px 16px 20px; }
 .add-head { display: flex; align-items: center; justify-content: space-between; }
 .add-head h2 { margin: 4px 0 10px; font-size: 34px; font-weight: 300; }
@@ -214,7 +214,7 @@ input, select { font: inherit; }
 .mode-tip-i { flex: none; width: 22px; height: 22px; border: 1.5px solid #fff; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
 @media (max-width: 720px) { .mode-tip { left: 12px; max-width: none; bottom: 90px; } }
 
-/* Paramètres: panel next to the menu, as 3D Builder's. */
+/* Settings: panel next to the menu, as 3D Builder's. */
 .settings-panel { position: absolute; top: 0; bottom: 0; left: 210px; width: 250px; z-index: 26; background: #262626; color: #fff; padding: 16px 18px; overflow-y: auto; box-shadow: 4px 0 18px rgba(0, 0, 0, 0.4); font-size: 14px; }
 .settings-panel .set-block { margin-bottom: 22px; display: flex; flex-direction: column; gap: 6px; }
 .settings-panel .set-title { margin-bottom: 4px; }

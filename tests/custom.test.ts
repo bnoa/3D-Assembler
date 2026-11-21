@@ -6,7 +6,7 @@ import { bounds, signedVolume } from '../src/core/mesh-data';
 const defaults = (id: string) => Object.fromEntries(CUSTOM_SHAPES.find((s) => s.id === id)!.params.map((p) => [p.key, p.value]));
 const size = (m: ReturnType<typeof makeCustom>) => { const b = bounds(m); return b.max.map((v, i) => v - b.min[i]); };
 
-describe('custom shapes (3D Builder "Personnalisé")', () => {
+describe('custom shapes (3D Builder "Custom")', () => {
   it.each(CUSTOM_SHAPES.map((s) => s.id))('%s with its defaults is a valid solid', (id) => {
     const r = analyze(makeCustom(id, defaults(id)));
     expect(r.ok).toBe(true);

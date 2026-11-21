@@ -178,7 +178,7 @@ export function defaultPose(): CameraPose {
 }
 
 /**
- * Camera that frames a box, as 3D Builder's "Centrer la vue" and inserts do. The box is first
+ * Camera that frames a box, as 3D Builder's "Center view" and inserts do. The box is first
  * doubled around its centre plus 1/64 mm; the camera looks at its centre along VIEW_DIRECTION.
  * With the widest field of view (0.9 rad) the distance is the smallest that keeps the 8 corners
  * inside the frustum; if that is less than the plate's diagonal, the camera stays at the plate's

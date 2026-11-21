@@ -21,7 +21,7 @@ export function extrudeDownMesh(input: MeshData, limit: number, faceColors?: Uin
   const b = bounds(input);
   const extent = Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) || 1;
   const eps = extent / 2048;
-  if (b.min[2] < -eps) throw new ExtrudeDownError('L’objet passe sous le plateau : posez-le d’abord sur le plateau.');
+  if (b.min[2] < -eps) throw new ExtrudeDownError('The object goes below the plate: place it on the plate first.');
   const H = limit;
   const pos: number[] = Array.from(input.positions);
   let tri: number[] = Array.from(input.indices);
@@ -121,7 +121,7 @@ export function extrudeDownMesh(input: MeshData, limit: number, faceColors?: Uin
 }
 
 /**
- * The validated result of "Extruder vers le bas", built as 3D Builder's validated result is (it is
+ * The validated result of "Extrude down", built as 3D Builder's validated result is (it is
  * not the preview's): no vertex moves; one flat copy (x, y, 0) of every vertex is appended in
  * index order; faces below the limit that do not face up (normal z ≤ 0.001, or degenerate) are
  * deleted; the kept faces come first, then walls down from the border of the kept surface, then
@@ -131,7 +131,7 @@ export function extrudeDownMesh(input: MeshData, limit: number, faceColors?: Uin
 export function extrudeDownApplyMesh(input: MeshData, limit: number, faceColors?: Uint32Array): ExtrudeDownResult {
   const b = bounds(input);
   const extent = Math.max(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) || 1;
-  if (b.min[2] < -extent / 2048) throw new ExtrudeDownError('L’objet passe sous le plateau : posez-le d’abord sur le plateau.');
+  if (b.min[2] < -extent / 2048) throw new ExtrudeDownError('The object goes below the plate: place it on the plate first.');
   const p = input.positions, t = input.indices;
   const V = p.length / 3, nt = t.length / 3;
   const above = new Uint8Array(V);

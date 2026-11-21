@@ -117,7 +117,7 @@ export function settleRotation(m: MeshData, hullPts: V[]): { R: number[]; pivot:
 }
 
 // ---------------------------------------------------------------------------------------------
-// Positionner (Place): the live rigid-body simulation 3D Builder runs while the tool is open.
+// Settle (Place): the live rigid-body simulation 3D Builder runs while the tool is open.
 //
 // All the selected objects form one rigid body of unit mass (volume centroid, volume inertia).
 // The simulation advances in substeps of 1.25 ms, 32 per 40 ms, i.e. in real time:

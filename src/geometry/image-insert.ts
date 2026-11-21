@@ -82,7 +82,7 @@ export function contourLevels(px: ImageData, invert = false): { levels: number[]
 async function contourSolidBuilder(px: ImageData, o: ImageInsertOptions): Promise<MeshData> {
   const t = Math.max(1, Math.min(255, Math.round(o.p1)));
   const polys = traceContours(px, { threshold: o.invert ? 255 - t : t, invert: o.invert, tolerance: o.p2 + 1 });
-  if (!polys.length) throw new Error('Aucun contour trouvé avec ce seuil.');
+  if (!polys.length) throw new Error('No outline found with this threshold.');
   const n = Math.max(px.width, px.height);
   // (p − 1) / max(W, H) in 3D Builder's padded pixels = p / n here; y flipped; top at 0.1.
   const wasm = await loadManifold();

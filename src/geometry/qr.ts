@@ -1,4 +1,4 @@
-// QR code encoder (ISO/IEC 18004), for 3D Builder's "Générer une texture QR pour [URL]" in the
+// QR code encoder (ISO/IEC 18004), for 3D Builder's "Generate a QR texture for [URL]" in the
 // texture menu. Byte mode (UTF-8), versions 1 to 40, Reed–Solomon error correction, the eight masks
 // scored with the standard penalty rules. Written from the specification.
 
@@ -102,7 +102,7 @@ export function encodeQr(text: string, level: QrLevel = 'M'): QrCode {
     const countBits = ver < 10 ? 8 : 16;
     if (4 + countBits + bytes.length * 8 <= dataCodewords(ver, lvl) * 8) break;
   }
-  if (ver > 40) throw new Error('Texte trop long pour un code QR.');
+  if (ver > 40) throw new Error('Text too long for a QR code.');
   // Bit stream: byte mode, length, data, terminator, padding.
   const bits: number[] = [];
   const put = (v: number, n: number) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };

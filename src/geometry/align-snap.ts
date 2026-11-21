@@ -1,4 +1,4 @@
-// "Alignement" as 3D Builder's CSnapTool: while objects are moved, the min, max and centre of the
+// "Snap" as 3D Builder's CSnapTool: while objects are moved, the min, max and centre of the
 // moved selection's bounding box snap, axis by axis, to the world origin (0) and to the min, max and
 // centre of every other object's bounding box. The nearest candidate wins when the gap is under a
 // threshold of about 1 % of the viewport height (in world units at the selection's depth). There is

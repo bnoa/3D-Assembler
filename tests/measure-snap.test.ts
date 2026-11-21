@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { snapOnFloor, snapOnTriangle } from '../src/geometry/measure-snap';
 
-describe('Measure "Ancrage" (3D Builder CMeasureTool)', () => {
+describe('Measure "Snap" (3D Builder CMeasureTool)', () => {
   const tri: [[number, number, number], [number, number, number], [number, number, number]] = [[0, 0, 0], [20, 0, 0], [0, 20, 0]];
 
   it('jumps to a corner within 1.524 mm', () => {

@@ -10,27 +10,27 @@ export type Polygon = [number, number][];
 // --- motifs -------------------------------------------------------------------------------------
 
 export const SHAPES: { id: string; label: string }[] = [
-  { id: 'star4', label: 'Étoile à 4 branches' },
-  { id: 'star5', label: 'Étoile' },
-  { id: 'star8', label: 'Étoile à 8 branches' },
-  { id: 'heart', label: 'Cœur' },
-  { id: 'circle', label: 'Cercle' },
-  { id: 'oval', label: 'Ovale' },
-  { id: 'donut', label: 'Anneau' },
-  { id: 'square', label: 'Carré' },
-  { id: 'rounded', label: 'Rectangle arrondi' },
+  { id: 'star4', label: '4-point star' },
+  { id: 'star5', label: 'Star' },
+  { id: 'star8', label: '8-point star' },
+  { id: 'heart', label: 'Heart' },
+  { id: 'circle', label: 'Circle' },
+  { id: 'oval', label: 'Oval' },
+  { id: 'donut', label: 'Ring' },
+  { id: 'square', label: 'Square' },
+  { id: 'rounded', label: 'Rounded rectangle' },
   { id: 'triangle', label: 'Triangle' },
   { id: 'plus', label: 'Plus' },
-  { id: 'cross', label: 'Croix' },
-  { id: 'arrow', label: 'Flèche' },
+  { id: 'cross', label: 'Cross' },
+  { id: 'arrow', label: 'Arrow' },
   { id: 'chevron', label: 'Chevron' },
-  { id: 'bolt', label: 'Éclair' },
-  { id: 'moon', label: 'Lune' },
-  { id: 'sun', label: 'Soleil' },
-  { id: 'cloud', label: 'Nuage' },
-  { id: 'wave', label: 'Vague' },
-  { id: 'smiley', label: 'Sourire' },
-  { id: 'forbidden', label: 'Interdit' },
+  { id: 'bolt', label: 'Lightning' },
+  { id: 'moon', label: 'Moon' },
+  { id: 'sun', label: 'Sun' },
+  { id: 'cloud', label: 'Cloud' },
+  { id: 'wave', label: 'Wave' },
+  { id: 'smiley', label: 'Smiley' },
+  { id: 'forbidden', label: 'No entry' },
 ];
 
 const R = 256; // fallback text bitmap height (pixels)
@@ -397,7 +397,7 @@ function rdp(P: Polygon, tol: number): Polygon {
 }
 
 /**
- * Motif outline in millimetres, centred (y up). Text: the glyph outlines of the bold system font
+ * Pattern outline in millimetres, centred (y up). Text: the glyph outlines of the bold system font
  * at an em size of `size` mm, as 3D Builder (bitmap tracing only when the font file is out of
  * reach). Shapes and images: traced bitmap, `size` mm tall.
  */
@@ -441,17 +441,17 @@ import { type Direction, type EmbossOptions, type EmbossResult, type Projection,
 export type { Direction, EmbossOptions, EmbossResult, Projection };
 
 export const DIRECTIONS: { id: Direction; label: string }[] = [
-  { id: '-y', label: 'Avant' },
-  { id: '+y', label: 'Arrière' },
-  { id: '-x', label: 'Gauche' },
-  { id: '+x', label: 'Droite' },
-  { id: '+z', label: 'Dessus' },
+  { id: '-y', label: 'Front' },
+  { id: '+y', label: 'Back' },
+  { id: '-x', label: 'Left' },
+  { id: '+x', label: 'Right' },
+  { id: '+z', label: 'Top' },
 ];
 
 export const PROJECTIONS: { id: Projection; label: string }[] = [
-  { id: 'planar', label: 'Planaire' },
-  { id: 'cylindrical', label: 'Cylindrique' },
-  { id: 'spherical', label: 'Sphérique' },
+  { id: 'planar', label: 'Planar' },
+  { id: 'cylindrical', label: 'Cylindrical' },
+  { id: 'spherical', label: 'Spherical' },
 ];
 
 export function emboss(mesh: MeshData, o: EmbossOptions): Promise<EmbossResult> {

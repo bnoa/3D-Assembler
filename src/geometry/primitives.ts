@@ -6,14 +6,14 @@ export type PrimitiveKind =
 
 export const PRIMITIVES: { kind: PrimitiveKind; label: string; icon: string }[] = [
   { kind: 'cube', label: 'Cube', icon: 'cube' },
-  { kind: 'cylinder', label: 'Cylindre', icon: 'cylinder' },
-  { kind: 'pyramid', label: 'Pyramide', icon: 'pyramid' },
-  { kind: 'cone', label: 'Cône', icon: 'cone' },
-  { kind: 'sphere', label: 'Sphère', icon: 'sphere' },
-  { kind: 'hexagon', label: 'Hexagone', icon: 'hexagon' },
-  { kind: 'wedge', label: 'Coin', icon: 'wedge' },
-  { kind: 'torus', label: 'Tore', icon: 'torus' },
-  { kind: 'tetrahedron', label: 'Tétraèdre', icon: 'tetrahedron' },
+  { kind: 'cylinder', label: 'Cylinder', icon: 'cylinder' },
+  { kind: 'pyramid', label: 'Pyramid', icon: 'pyramid' },
+  { kind: 'cone', label: 'Cone', icon: 'cone' },
+  { kind: 'sphere', label: 'Sphere', icon: 'sphere' },
+  { kind: 'hexagon', label: 'Hexagon', icon: 'hexagon' },
+  { kind: 'wedge', label: 'Wedge', icon: 'wedge' },
+  { kind: 'torus', label: 'Torus', icon: 'torus' },
+  { kind: 'tetrahedron', label: 'Tetrahedron', icon: 'tetrahedron' },
 ];
 
 const S = 40; // default size

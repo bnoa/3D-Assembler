@@ -1,5 +1,5 @@
-// Simplifier with 3D Builder's behaviour (matched on the face counts it gives). The "Niveau de
-// réduction" slider is a number of passes, 0 to 6; each preview starts again from the original object.
+// Simplify with 3D Builder's behaviour (matched on the face counts it gives). The "Reduction
+// level" slider is a number of passes, 0 to 6; each preview starts again from the original object.
 //
 // Pass: tolerance t = 0.001, then t += t while t < 0.05, each step on the same mesh, until the faces
 // fall under 75 % of the pass start; a pass that ends at 99 % or more stops the passes.
@@ -44,7 +44,7 @@ export function simplifyPasses(mesh: MeshData, passes: number, faceColors?: Uint
 
 /**
  * One tolerance step of the same simplifier, alone, on the coordinates as given: 3D Builder ends
- * "Extruder vers le bas" (edge lock on) and image reliefs (colours detached) with it at t = 0.0001
+ * "Extrude down" (edge lock on) and image reliefs (colours detached) with it at t = 0.0001
  * (max error = 1e-4 × the smallest box dimension), which merges away flat areas (zero cost) and
  * leaves curved parts as they are. The degenerate-face test is on in every 3D Builder use.
  */
@@ -114,7 +114,7 @@ function runSweep(pos: Float32Array, nv: number, idx: number[], col: number[] | 
       else flag[v] |= 2;
     }
   }
-  // Edge lock (used by Extruder vers le bas): a vertex on an edge whose two
+  // Edge lock (used by Extrude down): a vertex on an edge whose two
   // slot lists do not share exactly 2 faces (open or non-manifold edge) is not removed this sweep;
   // it can still be the vertex others merge into. With more than 8 faces the lists are cut short,
   // which adds locks as in 3D Builder.

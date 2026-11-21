@@ -1,4 +1,4 @@
-// "Personnalisé" (Insert > Custom), as 3D Builder does it: five shapes (cube, sphere, cone,
+// "Custom" (Insert > Custom), as 3D Builder does it: five shapes (cube, sphere, cone,
 // torus, cylinder) built by one generator. A vertical profile of rings (radius, height) is swept
 // around Z; each ring is a polygon with n corners, its sides subdivided, and its corners possibly
 // rounded by arcs (the rounded cube is the Minkowski sum of a core box and a sphere). Consecutive
@@ -30,11 +30,11 @@ const len = (key: string, label: string, value: number): ParamDef => ({ key, lab
 const division: ParamDef = { key: 'div', label: 'Division', value: 1, min: 1, max: 100, step: 1, unit: '' };
 
 export const CUSTOM_SHAPES: CustomShape[] = [
-  { id: 'cube', label: 'Cube', params: [lat(1), lon(1), len('w', 'Largeur', 40), len('h', 'Hauteur', 40), { key: 'round', label: 'Arrondi', value: 0, min: 0, max: 5, step: 1, unit: '' }] },
-  { id: 'sphere', label: 'Sphère', params: [lat(2), lon(3), len('r', 'Rayon', 20)] },
-  { id: 'cone', label: 'Cône', params: [lat(1), lon(3), division, len('r', 'Rayon', 20), len('h', 'Hauteur', 40)] },
-  { id: 'torus', label: 'Tore', params: [lat(3), lon(3), len('r', 'Rayon', 20), len('ri', 'Rayon interne', 10)] },
-  { id: 'cylinder', label: 'Cylindre', params: [lat(1), lon(3), division, len('r', 'Rayon', 20), len('h', 'Hauteur', 40)] },
+  { id: 'cube', label: 'Cube', params: [lat(1), lon(1), len('w', 'Width', 40), len('h', 'Height', 40), { key: 'round', label: 'Rounding', value: 0, min: 0, max: 5, step: 1, unit: '' }] },
+  { id: 'sphere', label: 'Sphere', params: [lat(2), lon(3), len('r', 'Radius', 20)] },
+  { id: 'cone', label: 'Cone', params: [lat(1), lon(3), division, len('r', 'Radius', 20), len('h', 'Height', 40)] },
+  { id: 'torus', label: 'Torus', params: [lat(3), lon(3), len('r', 'Radius', 20), len('ri', 'Inner radius', 10)] },
+  { id: 'cylinder', label: 'Cylinder', params: [lat(1), lon(3), division, len('r', 'Radius', 20), len('h', 'Height', 40)] },
 ];
 
 /**
@@ -228,7 +228,7 @@ export function makeCustom(id: CustomShapeId, p: Record<string, number>): MeshDa
       return sweep(rings);
     }
     case 'torus': {
-      // Rayon = outer radius, Rayon interne = radius of the hole.
+      // Radius = outer radius, Inner radius = radius of the hole.
       const ri = Math.min(p.ri, 0.95 * p.r);
       const Rc = (p.r + ri) / 2, rt = (p.r - ri) / 2;
       const lt = Math.max(3, L), ln = Math.max(3, N), rings: Ring[] = [];

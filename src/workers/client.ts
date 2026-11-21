@@ -51,7 +51,7 @@ function call<T>(op: string, mesh: MeshData, extra: { other?: MeshData; [k: stri
   });
 }
 
-/** Fusionner / Définir une intersection / Soustraire in the worker (in place if it fails). */
+/** Merge / Intersect / Subtract in the worker (in place if it fails). */
 export async function booleanAsync(a: MeshData, b: MeshData, kind: BooleanOp): Promise<MeshData> {
   try {
     return (await call<{ mesh: MeshData }>('boolean', a, { other: b, kind })).mesh;
@@ -61,7 +61,7 @@ export async function booleanAsync(a: MeshData, b: MeshData, kind: BooleanOp): P
   }
 }
 
-/** Creux in the worker (in place if it fails). */
+/** Hollow in the worker (in place if it fails). */
 export async function hollowAsync(mesh: MeshData, thickness: number): Promise<MeshData> {
   try {
     return (await call<{ mesh: MeshData }>('hollow', mesh, { thickness })).mesh;

@@ -1,4 +1,4 @@
-// Tool modes: the blue bar with Annuler / OK plus the tool's own controls, and a live preview.
+// Tool modes: the blue bar with Cancel / OK plus the tool's own controls, and a live preview.
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { MATERIALS, METAL_PRESETS, METAL_PRESET_GLOSS, type Material, type MaterialKind, NO_PAINT, materialOf, type SceneObject, isValid, movedTransform, objectMatrix, worldMesh } from '../core/model';
@@ -20,7 +20,7 @@ import { encodeQr, qrImage } from '../geometry/qr';
 import { canReadSystemFonts, registerFontFile, systemFontFamilies } from '../geometry/font-outline';
 import { analyzePrint, facesSubset } from '../analysis/printability';
 import { icon } from './icons';
-import { currentLang, toEnglish } from './i18n';
+import { currentLang, tr } from './i18n';
 import { exportScene } from '../io/formats';
 import { download } from './dom';
 import { h, pickFiles } from './dom';
@@ -31,17 +31,17 @@ export interface ModeContext {
   bar: HTMLElement;
   selection: SceneObject[];
   world: MeshData[]; // selection meshes in world coordinates
-  /** A tool's own step history (Annuler / Refaire of the bar), when it keeps it itself. */
+  /** A tool's own step history (Undo / Redo of the bar), when it keeps it itself. */
   history?: { undo(): void; redo(): void };
 }
 
 export interface ModeSpec {
   okLabel: string;
-  /** The mode edits the document step by step: Annuler / Refaire buttons on the right of the bar, as 3D Builder. */
+  /** The mode edits the document step by step: Undo / Redo buttons on the right of the bar, as 3D Builder. */
   history?: boolean;
   /** Help shown at the bottom right while the tool is open (3D Builder's tip). */
   tip?: string;
-  /** No validation button (3D Builder's Mesure: Annuler only). */
+  /** No validation button (3D Builder's Measure: Cancel only). */
   noOk?: boolean;
   /** Adds controls to the bar; may return a cleanup function. */
   build(ctx: ModeContext): (() => void) | void;
@@ -69,7 +69,7 @@ function previewer(ctx: ModeContext, compute: () => Promise<{ mesh: MeshData; co
   };
 }
 
-/** A tool's bar at the bottom of the scene, as 3D Builder's (Mouvement / Rotation / Échelle and values). */
+/** A tool's bar at the bottom of the scene, as 3D Builder's (Movement / Rotation / Scale and values). */
 function floatingBar(ctx: ModeContext): HTMLElement {
   const el = h('div', { class: 'tbar' });
   (ctx.app.view as unknown as { host: HTMLElement }).host.append(el);
@@ -113,17 +113,17 @@ function smoothPasses(ctx: ModeContext, edges: boolean): number {
 
 /** 3D Builder's help for each material type (shown at the bottom right). */
 const MATERIAL_TIPS: Record<MaterialKind, string> = {
-  none: 'Supprime tous les matériaux de l’objet.',
-  simple: 'Change le matériau de la totalité de l’objet en matériau de couleur spécifique. Cliquez sur Couleur pour choisir la couleur.',
-  realistic: 'Change le matériau de la totalité de l’objet en matériau réaliste. Vous pouvez modifier la couleur ou le niveau de réflectivité de l’objet.',
-  translucent: 'Change le matériau de la totalité de l’objet en matériau translucide. Vous pouvez choisir la couleur, ainsi que le niveau de réflectivité ou de translucidité de l’objet. Remarque : si l’objet est agrandi, la couleur affichée devient plus intense, si l’objet est réduit, la couleur affichée devient plus translucide.',
+  none: 'Removes all materials from the object.',
+  simple: 'Changes the material of the whole object to a specific colour material. Click Color to choose the colour.',
+  realistic: 'Changes the material of the whole object to a realistic material. You can change the colour or the reflectivity of the object.',
+  translucent: 'Changes the material of the whole object to a translucent material. You can choose the colour and the level of reflectivity or translucency of the object. Note: if the object is enlarged, the colour shown becomes more intense; if it is reduced, the colour shown becomes more translucent.',
 };
-/** Aucun(e): the object loses its colour (3D Builder's grey for objects without one). */
+/** None: the object loses its colour (3D Builder's grey for objects without one). */
 const NO_MATERIAL_GREY = '#bcbcbc';
 
-/** Part(s) kept by Fractionner, remembered from one use to the next as in 3D Builder. */
+/** Part(s) kept by Split, remembered from one use to the next as in 3D Builder. */
 let splitKeep = 'top';
-/** Wall thickness of Creux, kept from one use to the next as in 3D Builder. */
+/** Wall thickness of Hollow, kept from one use to the next as in 3D Builder. */
 let hollowThickness = 1;
 
 interface EmbossState {
@@ -174,7 +174,7 @@ function rayDistance(m: MeshData, o: number[], d: number[]): number {
 }
 
 /**
- * Relief over several objects, as 3D Builder: the motif is placed on the selection as a whole
+ * Emboss over several objects, as 3D Builder: the motif is placed on the selection as a whole
  * (offsets from its centre) and goes on the selected object under the motif's centre, seen from
  * the projection side; that object's own offsets.
  */
@@ -196,7 +196,7 @@ function embossTarget(ctx: ModeContext, s: EmbossState): { index: number; offset
 
 async function runEmboss(ctx: ModeContext, s: EmbossState): Promise<EmbossResult & { index: number }> {
   let outline = await motifOutline(s.motif, s.size);
-  if (!outline.length) throw new Error('Motif vide.');
+  if (!outline.length) throw new Error('Empty pattern.');
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const p of outline) for (const [x, y] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   lastMotifSize = [(x1 - x0) / s.size, (y1 - y0) / s.size];
@@ -210,18 +210,18 @@ async function runEmboss(ctx: ModeContext, s: EmbossState): Promise<EmbossResult
   return { ...r, index: t.index };
 }
 
-/** 3D Builder's on / off switch: label, a pill, then « Activé » or « Désactivé ». */
-function switchToggle(label: string, on: boolean, onchange: (on: boolean) => void, en?: string): HTMLElement {
-  const state = h('span', { class: 'switch-state' }, on ? 'Activé' : 'Désactivé');
-  const pill = h('button', { class: `switch${on ? ' on' : ''}`, role: 'switch', 'aria-checked': String(on), 'aria-label': label });
+/** 3D Builder's on / off switch: label, a pill, then "On" or "Off". */
+function switchToggle(label: string, on: boolean, onchange: (on: boolean) => void, fr?: string): HTMLElement {
+  const state = h('span', { class: 'switch-state' }, on ? 'On' : 'Off');
+  const pill = h('button', { class: `switch${on ? ' on' : ''}`, role: 'switch', 'aria-checked': String(on), 'aria-label': fr && currentLang() === 'fr' ? fr : label });
   pill.addEventListener('click', () => {
     on = !on;
     pill.classList.toggle('on', on);
     pill.setAttribute('aria-checked', String(on));
-    state.textContent = on ? 'Activé' : 'Désactivé';
+    state.textContent = on ? 'On' : 'Off';
     onchange(on);
   });
-  return h('span', { class: 'switch-row' }, h('span', en ? { 'data-en': en } : {}, label), pill, state);
+  return h('span', { class: 'switch-row' }, h('span', fr ? { 'data-fr': fr } : {}, label), pill, state);
 }
 
 function toggle(label: string, ico: string, on: boolean, onclick: (btn: HTMLButtonElement) => void) {
@@ -230,7 +230,7 @@ function toggle(label: string, ico: string, on: boolean, onclick: (btn: HTMLButt
   return b;
 }
 
-/** 3D Builder's "Couleurs standard" (sampled from its colour menu: Paint's palette). */
+/** 3D Builder's "Standard colors" (sampled from its colour menu: Paint's palette). */
 const STANDARD_COLORS = ['#ffffff', '#000000', '#7f7f7f', '#880015', '#ed1c24', '#ff7f27', '#fff200', '#b5e61d', '#22b14c', '#00a2e8', '#3f48cc', '#a349a4'];
 
 function recentColors(): string[] {
@@ -241,8 +241,8 @@ function rememberColor(c: string): void {
 }
 
 /**
- * Colour button as 3D Builder's: a swatch opening a menu with Compte-gouttes (pick a colour on an
- * object), Plus de couleurs… (system colour dialog), Couleurs récentes and Couleurs standard.
+ * Colour button as 3D Builder's: a swatch opening a menu with Eyedropper (pick a colour on an
+ * object), More colors… (system colour dialog), Recent colors and Standard colors.
  */
 function colorPicker(label: string, get: () => string, choose: (c: string) => void, eyedrop: () => void): HTMLElement {
   const swatch = h('span', { style: `display:inline-block;width:24px;height:24px;border:1px solid rgba(255,255,255,.6);background:${get()}` });
@@ -262,11 +262,11 @@ function colorPicker(label: string, get: () => string, choose: (c: string) => vo
       const rect = btn.getBoundingClientRect();
       const recent = recentColors();
       menu = h('div', { class: 'color-menu', style: `position:fixed;left:${rect.left}px;top:${rect.bottom + 4}px;z-index:50;background:#2b2b2b;color:#fff;min-width:230px;box-shadow:0 6px 24px rgba(0,0,0,.5)` },
-        item('Compte-gouttes', () => { close(); eyedrop(); }),
-        item('Plus de couleurs…', () => { more.value = get(); more.click(); }),
-        h('div', { style: 'padding:6px 12px;font-size:12px;opacity:.75' }, 'Couleurs récentes'),
+        item('Eyedropper', () => { close(); eyedrop(); }),
+        item('More colors…', () => { more.value = get(); more.click(); }),
+        h('div', { style: 'padding:6px 12px;font-size:12px;opacity:.75' }, 'Recent colors'),
         h('div', { style: 'padding:0 8px' }, ...recent.map(chip)),
-        h('div', { style: 'padding:6px 12px;font-size:12px;opacity:.75' }, 'Couleurs standard'),
+        h('div', { style: 'padding:6px 12px;font-size:12px;opacity:.75' }, 'Standard colors'),
         h('div', { style: 'padding:0 8px 8px;display:grid;grid-template-columns:repeat(6,34px)' }, ...STANDARD_COLORS.map(chip)));
       document.body.append(menu);
       setTimeout(() => document.addEventListener('pointerdown', outside, true));
@@ -356,7 +356,7 @@ function faceNormalOf(m: MeshData, f: number): number[] {
 /** Cutting plane of the split tool: +Z tilted about X then Y, through the centre at height z. */
 function splitPlane(ctx: ModeContext, b: ReturnType<typeof bounds>): { normal: V3; point: V3 } {
   const ax = (st(ctx, 'tiltX', 0) * Math.PI) / 180, ay = (st(ctx, 'tiltY', 0) * Math.PI) / 180, az = (st(ctx, 'tiltZ', 0) * Math.PI) / 180;
-  // Rx, then Ry, then Rz applied to (0, 0, 1) (3D Builder's Roulis, Tangage, Lacet)
+  // Rx, then Ry, then Rz applied to (0, 0, 1) (3D Builder's Roll, Pitch, Yaw)
   const n1: V3 = [0, -Math.sin(ax), Math.cos(ax)];
   const n2: V3 = [n1[0] * Math.cos(ay) + n1[2] * Math.sin(ay), n1[1], -n1[0] * Math.sin(ay) + n1[2] * Math.cos(ay)];
   const normal = normalize([n2[0] * Math.cos(az) - n2[1] * Math.sin(az), n2[0] * Math.sin(az) + n2[1] * Math.cos(az), n2[2]]);
@@ -374,10 +374,10 @@ function thicken(ctx: ModeContext, minWall: number): void {
   const doc = ctx.app.doc;
   const reports = ctx.world.map((w) => analyzePrint(w, { minWall, bed }));
   const thinnest = Math.min(...reports.map((r) => r.minThickness));
-  if (!Number.isFinite(thinnest) || thinnest >= minWall - 0.001) return void ctx.app.toast('Aucun mur plus fin que le minimum.', 'info');
+  if (!Number.isFinite(thinnest) || thinnest >= minWall - 0.001) return void ctx.app.toast('No wall thinner than the minimum.', 'info');
   const k = minWall / thinnest;
   if (reports.some((r) => r.size[0] * k > bed.x || r.size[1] * k > bed.y || r.size[2] * k > bed.z)) {
-    return void ctx.app.toast('Certaines parties sont trop fines pour être imprimées, même à la taille maximale possible.', 'warn');
+    return void ctx.app.toast('Some parts are too thin to print, even at the largest possible size.', 'warn');
   }
   doc.checkpoint();
   const changed = true;
@@ -386,7 +386,9 @@ function thicken(ctx: ModeContext, minWall: number): void {
     const lift = (o.position[2] - bounds(w).min[2]) * (k - 1);
     doc.update(o.id, { scale: o.scale.map((v) => v * k) as [number, number, number], position: [o.position[0], o.position[1], o.position[2] + lift] });
   });
-  ctx.app.toast(`Objet${ctx.world.length > 1 ? 's' : ''} agrandi${ctx.world.length > 1 ? 's' : ''} ×${k.toFixed(2)} : le mur le plus fin atteint ${minWall} mm.`, 'ok');
+  ctx.app.toast(ctx.world.length > 1
+    ? `Objects enlarged ×${k.toFixed(2)}: the thinnest wall reaches ${minWall} mm.`
+    : `Object enlarged ×${k.toFixed(2)}: the thinnest wall reaches ${minWall} mm.`, 'ok');
   if (changed) {
     doc.emit();
     ctx.app.exitMode();
@@ -408,10 +410,10 @@ const set = (ctx: ModeContext, key: string, v: unknown) => {
 
 export const MODES: Record<string, ModeSpec> = {
   print3d: {
-    okLabel: 'Exporter pour l’impression',
+    okLabel: 'Export for printing',
     build(ctx) {
-      // 3D Builder's "Imprimer en 3D" screen, Disposition page: units, a uniform scale (%) and the
-      // three sizes of the whole scene, with "Réinitialiser l'échelle"; the scene itself is left
+      // 3D Builder's "3D print" screen, Disposition page: units, a uniform scale (%) and the
+      // three sizes of the whole scene, with "Reset scale"; the scene itself is left
       // unchanged. A web page cannot reach Windows 3D printers, so the job is a 3MF file for a slicer.
       const app = ctx.app;
       const objs = app.doc.objects;
@@ -423,9 +425,9 @@ export const MODES: Record<string, ModeSpec> = {
       let k = 1;
       const scaled = () => world.map((w) => transformed(w, [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, cx * (1 - k), cy * (1 - k), -b.min[2] * k, 1]));
       const fmt = (v: number) => String(Math.round((v / UNITS[unit].mm) * 1000) / 1000);
-      const pct = h('input', { type: 'number', min: '1', step: '1', 'aria-label': 'Mise à l’échelle (%)', style: 'width:80px' }) as HTMLInputElement;
-      const dims = ['Largeur', 'Profondeur', 'Hauteur'].map((label) => h('input', { type: 'number', min: '0', step: 'any', 'aria-label': label, style: 'width:90px' }) as HTMLInputElement);
-      const unitSel = h('select', { 'aria-label': 'Unités' }, ...Object.entries(UNITS).map(([id, u]) => h('option', { value: id, selected: id === 'mm' }, u.label))) as HTMLSelectElement;
+      const pct = h('input', { type: 'number', min: '1', step: '1', 'aria-label': 'Scale (%)', style: 'width:80px' }) as HTMLInputElement;
+      const dims = ['Width', 'Depth', 'Height'].map((label) => h('input', { type: 'number', min: '0', step: 'any', 'aria-label': label, style: 'width:90px' }) as HTMLInputElement);
+      const unitSel = h('select', { 'aria-label': 'Units' }, ...Object.entries(UNITS).map(([id, u]) => h('option', { value: id, selected: id === 'mm' }, u.label))) as HTMLSelectElement;
       const warn = h('div', { class: 'stat', style: 'text-align:left' });
       const draw = () => {
         pct.value = String(Math.round(k * 10000) / 100);
@@ -436,7 +438,7 @@ export const MODES: Record<string, ModeSpec> = {
         app.view.showPreview(meshes.map((mesh, i) => ({ mesh, color: objs[i].color, faceColors: objs[i].faceColors })));
         const bed = app.bed();
         const s = base.map((v) => v * k);
-        warn.textContent = s[0] > bed.x || s[1] > bed.y || s[2] > bed.z ? '⚠ Le modèle dépasse le plateau d’impression.' : '';
+        warn.textContent = s[0] > bed.x || s[1] > bed.y || s[2] > bed.z ? '⚠ The model exceeds the print bed.' : '';
       };
       pct.addEventListener('change', () => { const v = parseFloat(pct.value.replace(',', '.')); if (v > 0) k = v / 100; draw(); });
       dims.forEach((d, i) => d.addEventListener('change', () => {
@@ -446,12 +448,12 @@ export const MODES: Record<string, ModeSpec> = {
       }));
       unitSel.addEventListener('change', () => { unit = unitSel.value as typeof unit; draw(); });
       ctx.bar.append(
-        h('label', {}, 'Unités', unitSel),
-        h('label', {}, 'Mise à l’échelle', pct, '%'),
+        h('label', {}, 'Units', unitSel),
+        h('label', {}, 'Scale', pct, '%'),
         ...dims.map((d) => h('label', {}, d.getAttribute('aria-label')!, d)),
-        h('button', { class: 'toggle', onclick: () => { k = 1; draw(); } }, 'Réinitialiser l’échelle'),
+        h('button', { class: 'toggle', onclick: () => { k = 1; draw(); } }, 'Reset scale'),
         // The print analysis (overhangs, thin walls, plate) is part of 3D Builder's print flow.
-        h('button', { class: 'toggle', onclick: () => { if (ctx.app.doc.selected.length || ctx.app.doc.objects.length) { if (!ctx.app.doc.selected.length) ctx.app.doc.select(ctx.app.doc.objects.map((o) => o.id)); ctx.app.enterMode(MODES.print); } } }, 'Analyser'),
+        h('button', { class: 'toggle', onclick: () => { if (ctx.app.doc.selected.length || ctx.app.doc.objects.length) { if (!ctx.app.doc.selected.length) ctx.app.doc.select(ctx.app.doc.objects.map((o) => o.id)); ctx.app.enterMode(MODES.print); } } }, 'Analyze'),
         warn,
       );
       draw();
@@ -466,14 +468,14 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   position: {
-    okLabel: 'Positionner',
+    okLabel: 'Settle',
     build(ctx) {
-      // 3D Builder's Positionner: the selection is one rigid body in a live simulation
+      // 3D Builder's Settle: the selection is one rigid body in a live simulation
       // (geometry/settle.ts) running in real time while the tool is open. Pressing on it takes hold of
       // the point under the pointer; that point is then pulled across the plane facing the camera
       // through it, so the object follows the cursor, turning about its centre, and stops when the
       // cursor stops. Released, it falls and comes to rest where it was dropped. Each drop is a step
-      // of the bar's Annuler / Refaire.
+      // of the bar's Undo / Redo.
       const view = ctx.app.view;
       let sim: SettleSim | null = null;
       let alive = true;
@@ -534,7 +536,7 @@ export const MODES: Record<string, ModeSpec> = {
           if (before) { past.push({ before, after: sim.pose() }); future.length = 0; before = null; }
         },
       };
-      // 3D Builder's bar has only its buttons (Annuler, Positionner, Annuler / Refaire).
+      // 3D Builder's bar has only its buttons (Cancel, Settle, Undo / Redo).
       return () => {
         alive = false;
         window.clearInterval(timer);
@@ -562,16 +564,16 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   importUnit: {
-    okLabel: 'Modèle d’importation',
+    okLabel: 'Import model',
     build(ctx) {
       // 3D Builder's import screen for files without a unit: the object is shown at the chosen unit
-      // (mm first) and the view follows; Annuler drops the import.
+      // (mm first) and the view follows; Cancel drops the import.
       const doc = ctx.app.doc;
       const base = ctx.selection.map((o) => ({ id: o.id, scale: [...o.scale] as [number, number, number], position: [...o.position] as [number, number, number] }));
-      const units = [['micron', 'µm', 0.001], ['mm', 'mm', 1], ['cm', 'cm', 10], ['inch', 'po', 25.4], ['foot', 'pi', 304.8], ['m', 'm', 1000]] as const;
+      const units = [['micron', 'µm', 0.001], ['mm', 'mm', 1], ['cm', 'cm', 10], ['inch', 'in', 25.4], ['foot', 'ft', 304.8], ['m', 'm', 1000]] as const;
       let current = 1;
       const buttons = units.map(([id, label, k]) => {
-        const b = h('button', { class: `toggle${k === 1 ? ' on' : ''}`, 'data-unit': id, 'data-en': label === 'po' ? 'in' : label === 'pi' ? 'ft' : label }, label) as HTMLButtonElement;
+        const b = h('button', { class: `toggle${k === 1 ? ' on' : ''}`, 'data-unit': id }, label) as HTMLButtonElement;
         b.addEventListener('click', () => {
           current = k;
           for (const x of buttons) x.classList.toggle('on', x === b);
@@ -582,7 +584,7 @@ export const MODES: Record<string, ModeSpec> = {
         });
         return b;
       });
-      ctx.bar.append(h('span', { class: 'stat', style: 'align-self:center' }, 'Unités du fichier'), ...buttons);
+      ctx.bar.append(h('span', { class: 'stat', style: 'align-self:center' }, 'File units'), ...buttons);
       return () => {
         if (st(ctx, 'applied', false)) return;
         doc.remove(base.map((o) => o.id));
@@ -593,16 +595,16 @@ export const MODES: Record<string, ModeSpec> = {
     async apply(ctx) {
       set(ctx, 'applied', true);
       const bad = ctx.selection.filter((o) => !isValid(ctx.app.doc.get(o.id) ?? o)).length;
-      if (!bad) ctx.app.toast(`${ctx.selection.length} objet(s) chargé(s).`, 'ok');
+      if (!bad) ctx.app.toast(`${ctx.selection.length} object(s) loaded.`, 'ok');
       return true;
     },
   },
 
   custom: {
-    okLabel: 'Ajouter',
+    okLabel: 'Add',
     build(ctx) {
-      // 3D Builder's Personnalisé: the shape is shown in the scene while its settings change, with a
-      // "Rendu filaire" toggle; every change of shape resets the defaults.
+      // 3D Builder's Custom: the shape is shown in the scene while its settings change, with a
+      // "Wireframe" toggle; every change of shape resets the defaults.
       let shape = CUSTOM_SHAPES[0];
       const values: Record<string, number> = {};
       set(ctx, 'values', values);
@@ -610,13 +612,13 @@ export const MODES: Record<string, ModeSpec> = {
       const draw = () => {
         const mesh = makeCustom(shape.id, values);
         const b = bounds(mesh);
-        // Where "Ajouter" will put it: resting on the plate.
+        // Where "Add" will put it: resting on the plate.
         const placed = { positions: mesh.positions.map((x, i) => (i % 3 === 2 ? x - b.min[2] : x)), indices: mesh.indices };
         set(ctx, 'mesh', mesh);
         ctx.app.view.showPreview([{ mesh: placed, color: CUSTOM_COLOR, wireframe: st(ctx, 'wire', true) }]);
       };
       const fields = h('span', { style: 'display:contents' });
-      // Annuler / Refaire of the settings, as 3D Builder (right of the bar).
+      // Undo / Redo of the settings, as 3D Builder (right of the bar).
       type Snap = { shape: string; values: Record<string, number> };
       const snap = (): Snap => ({ shape: shape.id, values: { ...values } });
       const past: Snap[] = [], future: Snap[] = [];
@@ -663,18 +665,18 @@ export const MODES: Record<string, ModeSpec> = {
         fields.replaceChildren(...shape.params.map((p, i) => h('label', {}, p.label, inputs[i], p.unit ?? '')));
         draw();
       };
-      const select = h('select', { 'aria-label': 'Forme' }, ...CUSTOM_SHAPES.map((s) => h('option', { value: s.id }, s.label))) as HTMLSelectElement;
+      const select = h('select', { 'aria-label': 'Shape' }, ...CUSTOM_SHAPES.map((s) => h('option', { value: s.id }, s.label))) as HTMLSelectElement;
       select.addEventListener('change', () => {
         shape = CUSTOM_SHAPES.find((s) => s.id === select.value)!;
         set(ctx, 'shape', shape);
         renderFields();
         record();
       });
-      // As 3D Builder: Rendu filaire first (a switch, on), then Forme and its values.
+      // As 3D Builder: Wireframe first (a switch, on), then Shape and its values.
       ctx.bar.append(
-        switchToggle('Rendu filaire', true, (on) => { set(ctx, 'wire', on); draw(); }),
+        switchToggle('Wireframe', true, (on) => { set(ctx, 'wire', on); draw(); }),
         h('span', { class: 'vsep' }),
-        h('label', {}, 'Forme', select),
+        h('label', {}, 'Shape', select),
         fields,
       );
       renderFields();
@@ -685,14 +687,14 @@ export const MODES: Record<string, ModeSpec> = {
       const mesh = st<MeshData | null>(ctx, 'mesh', null) ?? makeCustom(shape.id, st(ctx, 'values', {}));
       const doc = ctx.app.doc;
       doc.checkpoint();
-      const o = doc.addWorldMesh(mesh, { name: `${currentLang() === 'en' ? toEnglish(shape.label) : shape.label}${doc.objects.length + 1}`, color: CUSTOM_COLOR, dropOnPlate: true });
+      const o = doc.addWorldMesh(mesh, { name: `${tr(shape.label)}${doc.objects.length + 1}`, color: CUSTOM_COLOR, dropOnPlate: true });
       doc.select([o.id]);
       return true;
     },
   },
 
   simplify: {
-    okLabel: 'Réduire les faces',
+    okLabel: 'Reduce faces',
     build(ctx) {
       // As 3D Builder, every selected object is simplified, each on its own; the counts are totals.
       const original = ctx.world.reduce((n, m) => n + triCount(m), 0);
@@ -713,9 +715,9 @@ export const MODES: Record<string, ModeSpec> = {
         return rs.flatMap((r, i) => [{ mesh: r.mesh, color: ctx.selection[i].color, faceColors: r.faceColors }, { mesh: r.mesh, color: '#3a3f46', wireframe: true, onTop: true }]);
       });
       ctx.bar.append(
-        slider('Niveau de réduction', 0, SIMPLIFY_MAX_PASSES, 1, 0, (v) => { set(ctx, 'level', v); run(); }),
+        slider('Reduction level', 0, SIMPLIFY_MAX_PASSES, 1, 0, (v) => { set(ctx, 'level', v); run(); }),
         h('span', { class: 'vsep' }),
-        h('div', { class: 'stat' }, h('div', {}, 'Nombre de faces ', now), h('div', {}, `Nombre de faces d’origine ${original}`)),
+        h('div', { class: 'stat' }, h('div', {}, 'Face count ', now), h('div', {}, `Original face count ${original}`)),
       );
       run(0); // shows the triangles from the start
     },
@@ -728,14 +730,14 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   split: {
-    okLabel: 'Fractionner',
+    okLabel: 'Split',
     build(ctx) {
       const b = bounds(merged(ctx.world));
       // 3D Builder starts with the plane through the centre of the selection; its value box shows the
       // distance from that centre ("0 mm").
       const z0 = (b.min[2] + b.max[2]) / 2;
       set(ctx, 'z', z0);
-      set(ctx, 'keep', splitKeep); // the last choice, kept even after Annuler (3D Builder)
+      set(ctx, 'keep', splitKeep); // the last choice, kept even after Cancel (3D Builder)
       set(ctx, 'tiltX', 0);
       set(ctx, 'tiltY', 0);
       const plane = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ color: 0x7fd36b, transparent: true, opacity: 0.45, side: DoubleSide, depthWrite: false }));
@@ -766,9 +768,9 @@ export const MODES: Record<string, ModeSpec> = {
         keepBtns.push(btn);
         return btn;
       };
-      // 3D Builder moves and turns the plane in the scene (arrow and rings), with Mouvement /
-      // Rotation in the bar at the bottom: the distance from the centre in mm, or the Roulis,
-      // Tangage and Lacet angles.
+      // 3D Builder moves and turns the plane in the scene (arrow and rings), with Movement /
+      // Rotation in the bar at the bottom: the distance from the centre in mm, or the Roll,
+      // Pitch and Yaw angles.
       const view = ctx.app.view;
       const pivot = new Object3D();
       pivot.rotation.order = 'ZYX'; // n = Rz · Ry · Rx · z, as splitPlane
@@ -786,7 +788,7 @@ export const MODES: Record<string, ModeSpec> = {
       };
       let tmode: 'translate' | 'rotate' = 'translate';
       const bottom = floatingBar(ctx);
-      // Annuler / Refaire of the plane's moves (3D Builder has them in this tool).
+      // Undo / Redo of the plane's moves (3D Builder has them in this tool).
       type PlaneState = { z: number; tiltX: number; tiltY: number; tiltZ: number };
       const snap = (): PlaneState => ({ z: st(ctx, 'z', z0), tiltX: st(ctx, 'tiltX', 0), tiltY: st(ctx, 'tiltY', 0), tiltZ: st(ctx, 'tiltZ', 0) });
       const past: PlaneState[] = [], future: PlaneState[] = [];
@@ -795,11 +797,11 @@ export const MODES: Record<string, ModeSpec> = {
       const renderBottom = () => {
         const angle = (k: string, name: string) => barValue('', name, st(ctx, k, 0), (v) => { set(ctx, k, Math.max(-89, Math.min(89, v))); record(); draw(); syncPivot(); renderBottom(); });
         bottom.replaceChildren(
-          barTool(tmode === 'translate', 'move', 'Mouvement', () => setTool('translate')),
+          barTool(tmode === 'translate', 'move', 'Movement', () => setTool('translate')),
           barTool(tmode === 'rotate', 'rotate', 'Rotation', () => setTool('rotate')),
           ...(tmode === 'translate'
             ? lengthValue(ctx, '', st(ctx, 'z', z0) - z0, (v) => { setZ(z0 + v); record(); syncPivot(); renderBottom(); })
-            : [angle('tiltX', 'Roulis'), angle('tiltY', 'Tangage'), angle('tiltZ', 'Lacet'), h('span', { class: 'unit' }, 'deg')]),
+            : [angle('tiltX', 'Roll'), angle('tiltY', 'Pitch'), angle('tiltZ', 'Yaw'), h('span', { class: 'unit' }, 'deg')]),
         );
       };
       const setTool = (mode: 'translate' | 'rotate') => {
@@ -839,7 +841,7 @@ export const MODES: Record<string, ModeSpec> = {
       view.clickTool = { click() {}, hover() {} };
       syncPivot();
       setTool('translate');
-      ctx.bar.append(keep('top', 'Conserver le haut'), keep('bottom', 'Conserver le bas'), keep('both', 'Conserver les deux'));
+      ctx.bar.append(keep('top', 'Keep top'), keep('bottom', 'Keep bottom'), keep('both', 'Keep both'));
       return () => {
         bottom.remove();
         tc.detach();
@@ -861,30 +863,30 @@ export const MODES: Record<string, ModeSpec> = {
         results.push(kept.map((p) => p.mesh));
         colors.push(kept.map((p) => p.faceColors));
       }
-      if (results.every((r) => !r.length)) throw new Error('Le plan ne coupe pas l’objet.');
+      if (results.every((r) => !r.length)) throw new Error('The plane does not cut the object.');
       ctx.app.replaceObjects(ctx.selection, results, { faceColors: colors });
       return true;
     },
   },
 
   smooth: {
-    okLabel: 'Lisse',
+    okLabel: 'Smooth',
     build(ctx) {
       set(ctx, 'level', 3);
       set(ctx, 'edges', false);
       const run = previewer(ctx, async () => {
         const edges = st(ctx, 'edges', false);
-        // Passes of HC smoothing, or of Loop subdivision with "Bords lisses" (×4 faces each), on
+        // Passes of HC smoothing, or of Loop subdivision with "Smooth edges" (×4 faces each), on
         // every selected object, as 3D Builder.
         const ms = ctx.world.map((w) => smoothTool(w, smoothPasses(ctx, edges), edges));
         set(ctx, 'result', ms);
         return ms.map((m, i) => ({ mesh: m, color: ctx.selection[i].color }));
       });
       ctx.bar.append(
-        slider('Définir le niveau de lissage', 0, 6, 1, 3, // 3D Builder: SmoothRange 0–6, 3 by default
+        slider('Set smoothing level', 0, 6, 1, 3, // 3D Builder: SmoothRange 0–6, 3 by default
          (v) => set(ctx, 'level', v), () => run(0)),
         h('span', { class: 'vsep' }),
-        switchToggle('Bords lisses', false, (on) => { set(ctx, 'edges', on); run(0); }),
+        switchToggle('Smooth edges', false, (on) => { set(ctx, 'edges', on); run(0); }),
       );
       run(0);
     },
@@ -897,7 +899,7 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   extrudeDown: {
-    okLabel: 'Extruder vers le bas',
+    okLabel: 'Extrude down',
     build(ctx) {
       // Height limit H (absolute Z): what lies below it is extended to the plate. 3D Builder starts
       // with H at the bottom of the selection, shown as a green plane, and the user raises it.
@@ -921,7 +923,7 @@ export const MODES: Record<string, ModeSpec> = {
         out.push({ mesh: plane(st(ctx, 'limit', start)), color: '#5fd35a', opacity: 0.45 });
         return out;
       });
-      // As 3D Builder: nothing in the top bar but Annuler / Refaire; the bar at the bottom shows the
+      // As 3D Builder: nothing in the top bar but Undo / Redo; the bar at the bottom shows the
       // plane's distance from the centre of the selection (0 mm at the start), which can be typed.
       const bottom = floatingBar(ctx);
       const renderBottom = () => bottom.replaceChildren(
@@ -984,10 +986,10 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   hollow: {
-    okLabel: 'Creux',
+    okLabel: 'Hollow',
     build(ctx) {
       // 3D Builder: 1 mm by default, slider from 0.1 to 10 mm; the last thickness is kept for the
-      // next use, even after Annuler (observed 19/11/2026).
+      // next use, even after Cancel (observed 19/11/2026).
       set(ctx, 't', hollowThickness);
       const val = h('span', {}, `${hollowThickness.toFixed(1)} mm`);
       const run = previewer(ctx, async () => {
@@ -998,7 +1000,7 @@ export const MODES: Record<string, ModeSpec> = {
         return ms.map((m) => ({ mesh: m, color: '#6fa8f0', opacity: 0.5 }));
       });
       ctx.bar.append(
-        slider('Épaisseur minimale de mur', 0.1, 10, 0.1, hollowThickness, (v) => { hollowThickness = v; set(ctx, 't', v); set(ctx, 'result', null); val.textContent = `${v.toFixed(1)} mm`; }, () => run(0)),
+        slider('Minimum wall thickness', 0.1, 10, 0.1, hollowThickness, (v) => { hollowThickness = v; set(ctx, 't', v); set(ctx, 'result', null); val.textContent = `${v.toFixed(1)} mm`; }, () => run(0)),
         val,
       );
       run(0);
@@ -1011,7 +1013,7 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   emboss: {
-    okLabel: 'Relief',
+    okLabel: 'Emboss',
     build(ctx) {
       // Several objects: sizes and placement from the selection as a whole (see embossTarget).
       const b = selectionBoxes(ctx).all;
@@ -1029,13 +1031,13 @@ export const MODES: Record<string, ModeSpec> = {
         offsetU: 0,
         offsetV: 0,
         rotation: 0,
-        bevel: true, // 3D Builder opens the Relief with Biseau on
-        bevelPct: 50, // 3D Builder: the Biseau height is a percentage of the roof's top
+        bevel: true, // 3D Builder opens the Emboss with Bevel on
+        bevelPct: 50, // 3D Builder: the Bevel height is a percentage of the roof's top
         top: null as string | null,
         side: null as string | null,
         scaleY: 1,
       };
-      // 3D Builder keeps the Relief settings from one use to the next (even after Annuler).
+      // 3D Builder keeps the Emboss settings from one use to the next (even after Cancel).
       if (lastEmboss) Object.assign(s, lastEmboss);
       set(ctx, 'emboss', s);
       const run = previewer(ctx, async () => {
@@ -1047,7 +1049,7 @@ export const MODES: Record<string, ModeSpec> = {
       let recordChange = () => {};
       let refreshBottom = () => {};
       const changed = () => { recordChange(); set(ctx, 'result', null); run(300); };
-      // --- top bar, as 3D Builder's: Motif ▾, Projection, Biseau, Couleur Haut ▾ / Côté ▾ | Texte, Police
+      // --- top bar, as 3D Builder's: Pattern ▾, Projection, Bevel, Color Top ▾ / Side ▾ | Text, Font
       /** Popup menu under `anchor`, closed by a click outside or Échap. */
       const popup = (anchor: HTMLElement, content: (close: () => void) => HTMLElement[]) => {
         const rect = anchor.getBoundingClientRect();
@@ -1071,7 +1073,7 @@ export const MODES: Record<string, ModeSpec> = {
       };
       const setMotif = (m: Motif) => { s.motif = m; showMotifIcon(); textGroup.style.display = m.kind === 'text' ? 'contents' : 'none'; changed(); };
       const motifBtn: HTMLButtonElement = h('button', {
-        class: 'color-btn', title: 'Motif', 'aria-label': 'Motif', style: 'display:flex;align-items:center;gap:4px;padding:6px',
+        class: 'color-btn', title: 'Pattern', 'aria-label': 'Pattern', style: 'display:flex;align-items:center;gap:4px;padding:6px',
         onclick: () => popup(motifBtn, (close) => {
           const grid = h('div', { style: 'display:grid;grid-template-columns:repeat(6,46px);gap:4px;padding:8px' });
           for (const sh of SHAPES) {
@@ -1080,25 +1082,25 @@ export const MODES: Record<string, ModeSpec> = {
             void shapePixels(sh.id, true).then((px) => { if (px) { const t = pixelsThumb(px, 38); t.style.filter = 'invert(1)'; cell.append(t); } });
           }
           return [
-            row('Texte', 'text', () => { close(); setMotif({ kind: 'text', text: textIn.value, font: fontSel.value, bold: true }); }),
-            row('Charger', 'image', () => {
+            row('Text', 'text', () => { close(); setMotif({ kind: 'text', text: textIn.value, font: fontSel.value, bold: true }); }),
+            row('Load', 'image', () => {
               close();
               void pickFiles('image/*', false).then(async ([file]) => { if (file) setMotif({ kind: 'image', image: await createImageBitmap(file) }); });
             }),
-            header('Formes'),
+            header('Shapes'),
             grid,
           ];
         }),
       }, motifIcon, h('span', { html: icon('chevronDown', 14) }));
-      const textIn = h('input', { type: 'text', value: 'abc', 'aria-label': 'Texte', style: 'width:140px' });
+      const textIn = h('input', { type: 'text', value: 'abc', 'aria-label': 'Text', style: 'width:140px' });
       textIn.addEventListener('input', () => { s.motif = { ...s.motif, kind: 'text', text: textIn.value }; changed(); });
       textIn.addEventListener('keydown', (e) => e.stopPropagation());
-      // Police: the installed fonts as in 3D Builder. « Fichier de police… » (not in 3D Builder) only
+      // Font: the installed fonts as in 3D Builder. "Font file…" (not in 3D Builder) only
       // shows when the browser cannot read the installed fonts.
-      const fileOption = () => (canReadSystemFonts() ? [] : [h('option', { value: ':file' }, 'Fichier de police…')]);
+      const fileOption = () => (canReadSystemFonts() ? [] : [h('option', { value: ':file' }, 'Font file…')]);
       // The name only through the style property (a file name cannot add other CSS rules).
       const fontOption = (f: string) => { const o = h('option', { value: f }, f); o.style.fontFamily = JSON.stringify(f); return o; };
-      const fontSel = h('select', { 'aria-label': 'Police', style: 'width:140px' },
+      const fontSel = h('select', { 'aria-label': 'Font', style: 'width:140px' },
         ...['Segoe UI', 'Calibri', 'Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'Impact', 'Comic Sans MS', 'Trebuchet MS'].map(fontOption),
         ...fileOption()) as HTMLSelectElement;
       let lastFont = 'Segoe UI';
@@ -1112,7 +1114,7 @@ export const MODES: Record<string, ModeSpec> = {
           try {
             registerFontFile(name, await file.arrayBuffer());
           } catch (e) {
-            ctx.app.toast(`Police illisible : ${(e as Error).message}`, 'warn');
+            ctx.app.toast(`Unreadable font: ${(e as Error).message}`, 'warn');
             return;
           }
           if (![...fontSel.options].some((o) => o.value === name)) fontSel.insertBefore(fontOption(name), fontSel.querySelector('option[value=":file"]'));
@@ -1137,16 +1139,16 @@ export const MODES: Record<string, ModeSpec> = {
         fontSel.value = families.includes(current) ? current : families[0];
         if (fontSel.value !== current) { s.motif = { ...s.motif, font: fontSel.value }; changed(); }
       });
-      const textGroup = h('span', { style: 'display:contents' }, h('label', {}, 'Texte', textIn), h('label', {}, 'Police', fontSel));
+      const textGroup = h('span', { style: 'display:contents' }, h('label', {}, 'Text', textIn), h('label', {}, 'Font', fontSel));
       const projSel = h('select', { 'aria-label': 'Projection', style: 'width:140px' }, ...PROJECTIONS.map((x) => h('option', { value: x.id }, x.label))) as HTMLSelectElement;
       projSel.addEventListener('change', () => { s.projection = projSel.value as Projection; clampDepth(); changed(); renderBottom(); });
-      const bevelBtn = toggle('Biseau', 'bevel', false, (btn) => {
+      const bevelBtn = toggle('Bevel', 'bevel', false, (btn) => {
         s.bevel = !s.bevel;
         btn.classList.toggle('on', s.bevel);
         changed();
         renderBottom();
       });
-      // Couleur: Haut (top) and Côté (sides), each « Utiliser une couleur d'arrière-plan » (the
+      // Color: Top (top) and Side (sides), each "Use a background color" (the
       // object's own colour) by default, or a colour.
       const colourChoice = (label: string, glyph: string, key: 'top' | 'side') => {
         const under = h('span', { style: 'position:absolute;left:6px;right:6px;bottom:2px;height:3px' });
@@ -1157,9 +1159,9 @@ export const MODES: Record<string, ModeSpec> = {
         const btn: HTMLButtonElement = h('button', {
           class: 'color-btn', title: label, 'aria-label': label, style: 'position:relative;display:flex;align-items:center;gap:3px;padding:6px 5px',
           onclick: () => popup(btn, (close) => [
-            row('Plus de couleurs…', null, () => { close(); more.value = s[key] ?? '#ffffff'; more.click(); }),
-            row('Utiliser une couleur d’arrière-plan', null, () => { close(); choose(null); }),
-            header('Couleurs standard'),
+            row('More colors…', null, () => { close(); more.value = s[key] ?? '#ffffff'; more.click(); }),
+            row('Use a background color', null, () => { close(); choose(null); }),
+            header('Standard colors'),
             h('div', { style: 'padding:6px 8px 8px;display:grid;grid-template-columns:repeat(6,34px)' },
               ...STANDARD_COLORS.map((c) => h('button', { title: c, style: `width:26px;height:26px;margin:4px;background:${c};border:1px solid rgba(255,255,255,.4)`, onclick: () => { close(); choose(c); } }))),
           ]),
@@ -1167,21 +1169,21 @@ export const MODES: Record<string, ModeSpec> = {
         show();
         return { btn, show };
       };
-      const topColour = colourChoice('Haut', '★', 'top');
-      const sideColour = colourChoice('Côté', '☆', 'side');
+      const topColour = colourChoice('Top', '★', 'top');
+      const sideColour = colourChoice('Side', '☆', 'side');
       ctx.bar.append(
-        h('label', {}, 'Motif', motifBtn),
+        h('label', {}, 'Pattern', motifBtn),
         h('label', {}, 'Projection', projSel),
         bevelBtn,
-        h('span', { style: 'display:flex;align-items:center;gap:2px' }, h('span', {}, 'Couleur'), topColour.btn, sideColour.btn),
+        h('span', { style: 'display:flex;align-items:center;gap:2px' }, h('span', {}, 'Color'), topColour.btn, sideColour.btn),
         h('span', { class: 'vsep' }),
         textGroup,
       );
 
-      // --- bottom bar, as 3D Builder's: Mouvement / Rotation / Échelle with their values.
+      // --- bottom bar, as 3D Builder's: Movement / Rotation / Scale with their values.
       // Échelle: X and Y = motif size in % (3D Builder: 20 % = an em of 0.1 × the object's largest
-      // dimension), Z = the Biseau height in % (negative engraves); without Biseau, sizes and depth
-      // in mm (negative depth engraves). Rotation: the motif's angle. Mouvement: the motif is moved
+      // dimension), Z = the Bevel height in % (negative engraves); without Bevel, sizes and depth
+      // in mm (negative depth engraves). Rotation: the motif's angle. Movement: the motif is moved
       // with the mouse on the object; the value is the projection distance (the object's bounding
       // radius, 34.64 mm on a 40 mm cube as in 3D Builder; not editable).
       const view = ctx.app.view;
@@ -1206,7 +1208,7 @@ export const MODES: Record<string, ModeSpec> = {
       const renderBottom = () => {
         const tool = (m: typeof tmode, ico: string, label: string) =>
           h('button', { class: `tool${tmode === m ? ' on' : ''}`, title: label, 'aria-label': label, html: icon(ico, 22), onclick: () => { tmode = m; renderBottom(); } });
-        const items: HTMLElement[] = [tool('move', 'move', 'Mouvement'), tool('rotate', 'rotate', 'Rotation'), tool('scale', 'scale', 'Mise à l’échelle')];
+        const items: HTMLElement[] = [tool('move', 'move', 'Movement'), tool('rotate', 'rotate', 'Rotation'), tool('scale', 'scale', 'Scale')];
         if (tmode === 'move') {
           items.push(val('', 'Distance', Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]) / 2 / ctx.app.unit().mm, () => {}, true), h('span', { class: 'unit' }, ctx.app.unit().short));
         } else if (tmode === 'rotate') {
@@ -1232,7 +1234,7 @@ export const MODES: Record<string, ModeSpec> = {
             val('y', 'Y', mm ? hh / U : xPct() * s.scaleY, (v) => setY(mm ? v * U : v)),
             val('z', 'Z', mm ? s.depth / U : s.bevelPct, (v) => { if (mm) { s.depth = v * U; clampDepth(); } else s.bevelPct = Math.max(-100, Math.min(100, v)); changed(); }),
             h('span', { class: 'unit' }, mm ? ctx.app.unit().short : '%'),
-            h('button', { class: `tool${lock ? ' on' : ''}`, title: 'Verrouiller les proportions', 'aria-label': 'Verrouiller les proportions', html: icon(lock ? 'lock' : 'unlock', 20), onclick: () => { lock = !lock; renderBottom(); } }),
+            h('button', { class: `tool${lock ? ' on' : ''}`, title: 'Lock proportions', 'aria-label': 'Lock proportions', html: icon(lock ? 'lock' : 'unlock', 20), onclick: () => { lock = !lock; renderBottom(); } }),
           );
         }
         bottom.replaceChildren(...items);
@@ -1308,7 +1310,7 @@ export const MODES: Record<string, ModeSpec> = {
         },
         up() { grab = null; },
       };
-      // Controls showing the settings (restored from the last use, or after Annuler / Refaire).
+      // Controls showing the settings (restored from the last use, or after Undo / Redo).
       const sync = () => {
         projSel.value = s.projection;
         if (s.motif.kind === 'text') {
@@ -1324,7 +1326,7 @@ export const MODES: Record<string, ModeSpec> = {
       };
       sync();
       refreshBottom = () => { if (!bottom.contains(document.activeElement)) renderBottom(); };
-      // Annuler / Refaire inside the Relief (3D Builder has them, with Ctrl+Z / Ctrl+Y): one step
+      // Undo / Redo inside the Emboss (3D Builder has them, with Ctrl+Z / Ctrl+Y): one step
       // per change, changes less than 0.7 s apart counting as one.
       type Snap = EmbossState;
       const copy = (): Snap => ({ ...s, motif: { ...s.motif } });
@@ -1368,13 +1370,13 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   measure: {
-    okLabel: 'Fermer',
-    noOk: true, // 3D Builder's Mesure bar only has Annuler
+    okLabel: 'Close',
+    noOk: true, // 3D Builder's Measure bar only has Cancel
     build(ctx) {
       // As 3D Builder's Measure (CMeasureTool): first click puts point A (blue), then a line follows the
       // cursor to a green marker with the distance updated live; the second click fixes B, a third
       // starts a new measurement, a click on nothing (not even the floor) or Échap resets. Points
-      // lie on objects or on the floor. "Ancrage" (on, not saved) snaps to the corner or edge of the
+      // lie on objects or on the floor. "Snap" (on, not saved) snaps to the corner or edge of the
       // triangle under the cursor; Shift inverts it. Straight 3D distance, rounded to the hundredth.
       const view = ctx.app.view;
       const pts: V3[] = [];
@@ -1463,7 +1465,7 @@ export const MODES: Record<string, ModeSpec> = {
       ctx.bar.append(
         h('div', { class: 'stat', style: 'text-align:left' }, 'Distance ', dist, ' ', unitLabel),
         h('span', { class: 'vsep' }),
-        switchToggle('Ancrage', true, (on) => { snapping = on; }),
+        switchToggle('Snap', true, (on) => { snapping = on; }, 'Ancrage'),
       );
       draw();
       return () => {
@@ -1479,7 +1481,7 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   print: {
-    okLabel: 'Fermer',
+    okLabel: 'Close',
     build(ctx) {
       const s = { angle: 45, wall: 0.25, overhangs: true, thin: true }; // 3D Builder: 0.25 mm without a printer
       const stats = h('div', { class: 'stat', style: 'text-align:left' });
@@ -1491,13 +1493,13 @@ export const MODES: Record<string, ModeSpec> = {
           const r = analyzePrint(w, { overhangAngle: s.angle, minWall: s.wall, bed: ctx.app.bed() });
           const name = ctx.selection[i].name;
           const issues: string[] = [];
-          if (r.overhangFaces.length) issues.push(`surplombs ${(r.overhangArea / 100).toFixed(1)} cm²`);
-          if (r.thinFaces.length) issues.push(`murs fins (min ${r.minThickness.toFixed(2)} mm)`);
-          if (r.floating) issues.push('flotte au-dessus du plateau');
-          if (r.narrowBase) issues.push('base étroite');
-          if (!r.fitsBed) issues.push('trop grand pour le plateau');
+          if (r.overhangFaces.length) issues.push(tr(`overhangs ${(r.overhangArea / 100).toFixed(1)} cm²`));
+          if (r.thinFaces.length) issues.push(tr(`thin walls (min ${r.minThickness.toFixed(2)} mm)`));
+          if (r.floating) issues.push(tr('floats above the plate'));
+          if (r.narrowBase) issues.push(tr('narrow base'));
+          if (!r.fitsBed) issues.push(tr('too large for the plate'));
           warnings += issues.length;
-          lines.push(`${name} : ${issues.length ? issues.join(', ') : 'prêt à imprimer'}`);
+          lines.push(`${name}: ${issues.length ? issues.join(', ') : tr('ready to print')}`);
           if (s.overhangs && r.overhangFaces.length) parts.push({ mesh: facesSubset(w, r.overhangFaces), color: '#ff9f1a', onTop: true });
           if (s.thin && r.thinFaces.length) parts.push({ mesh: facesSubset(w, r.thinFaces), color: '#e5383b', onTop: true });
         });
@@ -1505,21 +1507,21 @@ export const MODES: Record<string, ModeSpec> = {
         ctx.app.view.showPreview(parts);
         set(ctx, 'warnings', warnings);
       };
-      const angle = slider('Angle de surplomb', 20, 80, 5, 45, (v) => { s.angle = v; angleVal.textContent = `${v}°`; }, () => run());
+      const angle = slider('Overhang angle', 20, 80, 5, 45, (v) => { s.angle = v; angleVal.textContent = `${v}°`; }, () => run());
       const angleVal = h('span', {}, '45°');
-      const wall = h('input', { type: 'number', step: '0.1', min: '0.1', value: '0.25', 'aria-label': 'Épaisseur minimale', style: 'width:70px' });
+      const wall = h('input', { type: 'number', step: '0.1', min: '0.1', value: '0.25', 'aria-label': 'Minimum thickness', style: 'width:70px' });
       wall.addEventListener('change', () => { s.wall = Math.max(0.1, parseFloat(wall.value.replace(',', '.')) || 0.25); run(); });
       wall.addEventListener('keydown', (e) => e.stopPropagation());
       ctx.bar.append(
         angle, angleVal,
-        h('label', {}, 'Mur minimal', wall, 'mm'),
-        toggle('Surplombs', 'layFlat', true, (b) => { s.overhangs = !s.overhangs; b.classList.toggle('on', s.overhangs); run(); }),
-        toggle('Murs fins', 'hollow', true, (b) => { s.thin = !s.thin; b.classList.toggle('on', s.thin); run(); }),
+        h('label', {}, 'Minimum wall', wall, 'mm'),
+        toggle('Overhangs', 'layFlat', true, (b) => { s.overhangs = !s.overhangs; b.classList.toggle('on', s.overhangs); run(); }),
+        toggle('Thin walls', 'hollow', true, (b) => { s.thin = !s.thin; b.classList.toggle('on', s.thin); run(); }),
         h('span', { class: 'vsep' }),
         stats,
         h('button', {
-          class: 'act', title: 'Agrandit l’objet pour que son mur le plus fin atteigne l’épaisseur minimale',
-          html: `${icon('scale', 22)}<span>Épaissir</span>`,
+          class: 'act', title: 'Enlarges the object so its thinnest wall reaches the minimum thickness',
+          html: `${icon('scale', 22)}<span>Thicken</span>`,
           onclick: () => thicken(ctx, s.wall),
         }),
       );
@@ -1531,9 +1533,9 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   texture: {
-    okLabel: 'Appliquer',
+    okLabel: 'Apply',
     history: true,
-    tip: 'Pour appliquer une texture à la surface, cliquez sur la liste déroulante Sélectionné. Pour afficher un aperçu de la texture sélectionnée pour l’objet, passez sur celui-ci et cliquez dessus pour appliquer la texture sélectionnée.',
+    tip: 'To apply a texture to the surface, click the Selected drop-down list. To preview the selected texture on the object, hover over it, and click it to apply the selected texture.',
     build(ctx) {
       const doc = ctx.app.doc;
       doc.checkpoint();
@@ -1542,7 +1544,7 @@ export const MODES: Record<string, ModeSpec> = {
       const span = Math.max(...bounds(ctx.world[0]).max.map((v, k) => v - bounds(ctx.world[0]).min[k]));
       const s = {
         tex: proceduralTexture('checker') as TexturePixels,
-        mode: 'brush' as 'sticker' | 'brush', // 3D Builder opens on Pinceau
+        mode: 'brush' as 'sticker' | 'brush', // 3D Builder opens on Paint
         size: Math.round(span * 0.6),
         direction: '-y' as Direction,
         offsetU: 0,
@@ -1600,14 +1602,14 @@ export const MODES: Record<string, ModeSpec> = {
       };
       ctx.app.view.paintPick = (id, face, point) => {
         if (picking) {
-          // Sélecteur de texture: take the texture image of the clicked face.
+          // Texture picker: take the texture image of the clicked face.
           picking = false;
           const src = doc.get(id);
           const ti = src?.texture?.face[face] ?? -1;
           if (src?.texture && ti >= 0) {
             const im = src.texture.images[ti];
             choose({ width: im.width, height: im.height, data: im.data });
-          } else ctx.app.toast('Cette face n’a pas de texture.', 'warn');
+          } else ctx.app.toast('This face has no texture.', 'warn');
           return;
         }
         const hit = ctx.selection.find((o) => o.id === id);
@@ -1632,7 +1634,7 @@ export const MODES: Record<string, ModeSpec> = {
         base = doc.get(target.id)!.texture;
         doc.emit();
       };
-      // 3D Builder's texture menu: Charger, Sélecteur de texture, Caméra, QR code for a URL (with a
+      // 3D Builder's texture menu: Load, Texture picker, Camera, QR code for a URL (with a
       // transparent background switch), recent textures, the textures and the shapes.
       let picking = false;
       const recent: TexturePixels[] = [];
@@ -1657,7 +1659,7 @@ export const MODES: Record<string, ModeSpec> = {
       const openMenu = () => {
         if (menu) return closeMenu();
         const rect = texBtn.getBoundingClientRect();
-        const url = h('input', { type: 'url', placeholder: 'Insérer l’URL', style: 'flex:1;padding:6px', onkeydown: (e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter') makeQr(); } }) as HTMLInputElement;
+        const url = h('input', { type: 'url', placeholder: 'Insert URL', style: 'flex:1;padding:6px', onkeydown: (e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter') makeQr(); } }) as HTMLInputElement;
         const makeQr = () => {
           const text = url.value.trim();
           if (!text) return;
@@ -1669,13 +1671,13 @@ export const MODES: Record<string, ModeSpec> = {
         const transp = h('input', { type: 'checkbox', checked: transparent, onchange: () => { transparent = transp.checked; } }) as HTMLInputElement;
         const shapes = h('div', { style: 'display:grid;grid-template-columns:repeat(6,60px);padding:0 6px 8px' });
         menu = h('div', { class: 'color-menu', style: `position:fixed;left:${rect.left}px;top:${rect.bottom + 4}px;z-index:50;background:#2b2b2b;color:#fff;width:390px;max-height:calc(100vh - ${rect.bottom + 16}px);overflow:auto;box-shadow:0 6px 24px rgba(0,0,0,.5)` },
-          row('Charger', () => { closeMenu(); void pickFiles('image/*', false).then(([f]) => f && fromBlob(f)); }),
-          row('Sélecteur de texture', () => { closeMenu(); picking = true; ctx.app.toast('Cliquez sur une face texturée pour reprendre sa texture.'); }),
-          row('Caméra', () => { closeMenu(); void ctx.app.capturePhoto().then((b) => b && fromBlob(b)); }),
-          h('div', { style: 'display:flex;gap:6px;align-items:center;padding:6px 12px' }, h('span', { style: 'font-size:13px' }, 'Générer une texture QR pour'), url, h('button', { title: 'Générer', html: icon('ok', 18), onclick: makeQr })),
-          h('label', { style: 'display:flex;gap:8px;align-items:center;padding:4px 12px 8px;font-size:13px' }, transp, 'Arrière-plan transparent'),
-          h('div', { style: 'padding:6px 12px;font-size:12px;opacity:.75' }, 'Matériaux récents'),
-          h('div', { style: 'padding:0 6px' }, ...recent.map((px) => tile(pixelsThumb(px, 52), 'Récent', () => choose(px)))),
+          row('Load', () => { closeMenu(); void pickFiles('image/*', false).then(([f]) => f && fromBlob(f)); }),
+          row('Texture picker', () => { closeMenu(); picking = true; ctx.app.toast('Click a textured face to pick up its texture.'); }),
+          row('Camera', () => { closeMenu(); void ctx.app.capturePhoto().then((b) => b && fromBlob(b)); }),
+          h('div', { style: 'display:flex;gap:6px;align-items:center;padding:6px 12px' }, h('span', { style: 'font-size:13px' }, 'Generate a QR texture for'), url, h('button', { title: 'Generate', html: icon('ok', 18), onclick: makeQr })),
+          h('label', { style: 'display:flex;gap:8px;align-items:center;padding:4px 12px 8px;font-size:13px' }, transp, 'Transparent background'),
+          h('div', { style: 'padding:6px 12px;font-size:12px;opacity:.75' }, 'Recent materials'),
+          h('div', { style: 'padding:0 6px' }, ...recent.map((px) => tile(pixelsThumb(px, 52), 'Recent', () => choose(px)))),
           h('div', { style: 'padding:6px 12px;font-size:12px;opacity:.75' }, 'Texture'),
           h('div', { style: 'display:grid;grid-template-columns:repeat(6,60px);padding:0 6px' }, ...TEXTURES.map((t) => tile(pixelsThumb(proceduralTexture(t.id, 64), 52), t.label, () => choose(proceduralTexture(t.id))))),
           shapes);
@@ -1689,8 +1691,8 @@ export const MODES: Record<string, ModeSpec> = {
       const texBtn = h('button', { class: 'color-btn', title: 'Texture', 'aria-label': 'Texture', style: 'display:flex;align-items:center;gap:6px;padding:6px', onclick: openMenu },
         thumb, h('span', { html: icon('chevronDown', 14) }));
       // Sticker as 3D Builder: a click on the object puts the sticker there (on the side the clicked
-      // face looks at); « Modifier l'autocollant » (on once one is placed) makes the next clicks move
-      // it, off they place a new one; « Supprimer l'autocollant » removes it. Its bar at the bottom:
+      // face looks at); "Edit l'autocollant" (on once one is placed) makes the next clicks move
+      // it, off they place a new one; "Delete l'autocollant" removes it. Its bar at the bottom:
       // Rotation (degrees) and Échelle (X, Y in %, 100 at first, lock).
       let placed = false, editing = false, lock = true, tmode: 'rotate' | 'scale' = 'scale';
       const bottom = floatingBar(ctx);
@@ -1699,19 +1701,19 @@ export const MODES: Record<string, ModeSpec> = {
         bottom.classList.toggle('hidden', !(s.mode === 'sticker' && placed));
         bottom.replaceChildren(
           barTool(tmode === 'rotate', 'rotate', 'Rotation', () => { tmode = 'rotate'; renderBottom(); }),
-          barTool(tmode === 'scale', 'scale', 'Mise à l’échelle', () => { tmode = 'scale'; renderBottom(); }),
+          barTool(tmode === 'scale', 'scale', 'Scale', () => { tmode = 'scale'; renderBottom(); }),
           ...(tmode === 'rotate'
             ? [barValue('', '', s.rotation, (v) => { s.rotation = v; sticker(); renderBottom(); }), h('span', { class: 'unit' }, 'deg')]
             : [
               barValue('x', 'X', s.scaleX, (v) => { const k = Math.max(1, v) / s.scaleX; s.scaleX = Math.max(1, v); if (lock) s.scaleY *= k; sticker(); renderBottom(); }),
               barValue('y', 'Y', s.scaleY, (v) => { const k = Math.max(1, v) / s.scaleY; s.scaleY = Math.max(1, v); if (lock) s.scaleX *= k; sticker(); renderBottom(); }),
               h('span', { class: 'unit' }, '%'),
-              h('button', { class: `tool${lock ? ' on' : ''}`, title: 'Verrouiller les proportions', 'aria-label': 'Verrouiller les proportions', html: icon(lock ? 'lock' : 'unlock', 20), onclick: () => { lock = !lock; renderBottom(); } }),
+              h('button', { class: `tool${lock ? ' on' : ''}`, title: 'Lock proportions', 'aria-label': 'Lock proportions', html: icon(lock ? 'lock' : 'unlock', 20), onclick: () => { lock = !lock; renderBottom(); } }),
             ]),
         );
       };
-      const editBtn = toggle('Modifier l’autocollant', 'move', false, () => { if (!placed) return; editing = !editing; editBtn.classList.toggle('on', editing); });
-      const deleteBtn = h('button', { class: 'toggle', disabled: true, html: `${icon('delete')}<span>Supprimer l’autocollant</span>` }) as HTMLButtonElement;
+      const editBtn = toggle('Edit sticker', 'move', false, () => { if (!placed) return; editing = !editing; editBtn.classList.toggle('on', editing); });
+      const deleteBtn = h('button', { class: 'toggle', disabled: true, html: `${icon('delete')}<span>Delete sticker</span>` }) as HTMLButtonElement;
       const setPlaced = (on: boolean) => {
         placed = on;
         editing = on;
@@ -1749,7 +1751,7 @@ export const MODES: Record<string, ModeSpec> = {
       };
       const coverage = h('span', { style: 'display:none' },
         h('span', { class: 'vsep' }),
-        slider('Couverture', 0, 100, 0.5, 22.5, (val) => { s.coverage = val; }));
+        slider('Coverage', 0, 100, 0.5, 22.5, (val) => { s.coverage = val; }));
       const stickerGroup = h('span', { style: 'display:none' }, h('span', { class: 'vsep' }), editBtn, deleteBtn);
       const modeBtns: HTMLButtonElement[] = [];
       const modeBtn = (id: 'sticker' | 'brush', label: string, ico: string) => {
@@ -1764,9 +1766,9 @@ export const MODES: Record<string, ModeSpec> = {
         return b;
       };
       ctx.bar.append(
-        h('label', {}, 'Sélectionné', texBtn),
+        h('label', {}, 'Selected', texBtn),
         h('span', { class: 'vsep' }),
-        modeBtn('sticker', 'Sticker', 'texture'), modeBtn('brush', 'Pinceau', 'grid'),
+        modeBtn('sticker', 'Sticker', 'texture'), modeBtn('brush', 'Paint', 'grid'),
         stickerGroup, coverage,
       );
       stickerGroup.style.display = s.mode === 'sticker' ? 'contents' : 'none';
@@ -1785,12 +1787,12 @@ export const MODES: Record<string, ModeSpec> = {
   },
 
   material: {
-    okLabel: 'Appliquer',
+    okLabel: 'Apply',
     tip: MATERIAL_TIPS.simple,
     build(ctx) {
-      // As 3D Builder's Matériau: Type (Aucun(e), Simple, Réaliste, Translucide), Couleur, the
-      // Mat–Brillant slider (Réaliste, Translucide), Métallique and six metal presets (Réaliste),
-      // Sélectionner les matériaux (eyedropper). The whole object takes the material.
+      // As 3D Builder's Material: Type (None, Simple, Realistic, Translucent), Color, the
+      // Mat–Glossy slider (Realistic, Translucent), Metallic and six metal presets (Realistic),
+      // Select materials (eyedropper). The whole object takes the material.
       const first = ctx.selection[0];
       type S = { mat: Material; color: string };
       const s: S = { mat: materialOf(first.material), color: first.color };
@@ -1801,7 +1803,7 @@ export const MODES: Record<string, ModeSpec> = {
       const original = ctx.selection.map((o) => ({ id: o.id, material: o.material, color: o.color }));
       const preview = (record = true) => {
         if (record && !same(prev, s)) { past.push(prev); future.length = 0; prev = copy(s); }
-        // Live: the selected objects are restyled (restored on Annuler).
+        // Live: the selected objects are restyled (restored on Cancel).
         const material = s.mat.kind === 'simple' ? undefined : { ...s.mat };
         for (const o of ctx.selection) ctx.app.doc.update(o.id, { material, color: s.color });
         ctx.app.doc.emit();
@@ -1820,21 +1822,21 @@ export const MODES: Record<string, ModeSpec> = {
       const typeSel = h('select', { 'aria-label': 'Type' }, ...MATERIALS.map((x) => h('option', { value: x.id }, x.label))) as HTMLSelectElement;
       typeSel.addEventListener('change', () => {
         const kind = typeSel.value as MaterialKind;
-        // 3D Builder: a new Réaliste or Translucide starts with the slider in the middle, not
-        // metallic; Aucun(e) removes the material and the colour.
+        // 3D Builder: a new Realistic or Translucent starts with the slider in the middle, not
+        // metallic; None removes the material and the colour.
         s.mat = { kind, gloss: 0.5, metallic: false };
         if (kind === 'none') s.color = NO_MATERIAL_GREY;
         picker.setColor?.(s.color);
         preview();
       });
-      const glossIn = h('input', { type: 'range', min: '0', max: '1', step: '0.01', 'aria-label': 'Mat – Brillant' }) as HTMLInputElement;
+      const glossIn = h('input', { type: 'range', min: '0', max: '1', step: '0.01', 'aria-label': 'Matte – Glossy' }) as HTMLInputElement;
       glossIn.addEventListener('input', () => { s.mat.gloss = +glossIn.value; preview(false); });
       glossIn.addEventListener('change', () => preview());
-      const metalIn = h('input', { type: 'checkbox', 'aria-label': 'Métallique' }) as HTMLInputElement;
+      const metalIn = h('input', { type: 'checkbox', 'aria-label': 'Metallic' }) as HTMLInputElement;
       metalIn.addEventListener('change', () => { s.mat.metallic = metalIn.checked; preview(); });
       // Eyedropper: the next click on an object takes its material and colour (or only the colour).
       const eyedrop = (withMaterial: boolean) => {
-        ctx.app.toast(withMaterial ? 'Cliquez sur un objet pour reprendre son matériau.' : 'Cliquez sur un objet pour reprendre sa couleur.');
+        ctx.app.toast(withMaterial ? 'Click an object to pick up its material.' : 'Click an object to pick up its color.');
         ctx.app.view.paintPick = (id, face) => {
           ctx.app.view.paintPick = null;
           const o = ctx.app.doc.get(id);
@@ -1845,10 +1847,10 @@ export const MODES: Record<string, ModeSpec> = {
           preview();
         };
       };
-      const picker = colorPicker('Couleur', () => s.color, (c) => { s.color = c; preview(); }, () => eyedrop(false)) as HTMLElement & { setColor?: (c: string) => void };
-      const colorGroup = h('label', {}, 'Couleur', picker);
-      const glossGroup = h('label', { class: 'gloss' }, h('span', {}, 'Mat'), glossIn, h('span', {}, 'Brillant'));
-      const metalGroup = h('label', {}, metalIn, h('span', {}, 'Métallique'));
+      const picker = colorPicker('Color', () => s.color, (c) => { s.color = c; preview(); }, () => eyedrop(false)) as HTMLElement & { setColor?: (c: string) => void };
+      const colorGroup = h('label', {}, 'Color', picker);
+      const glossGroup = h('label', { class: 'gloss' }, h('span', {}, 'Matte'), glossIn, h('span', {}, 'Glossy'));
+      const metalGroup = h('label', {}, metalIn, h('span', {}, 'Metallic'));
       const presets = h('div', { class: 'presets', style: 'display:flex;gap:6px;flex-basis:100%;padding:2px 0 4px' },
         ...METAL_PRESETS.map((p) => h('button', {
           title: p.name, 'aria-label': p.name,
@@ -1865,10 +1867,10 @@ export const MODES: Record<string, ModeSpec> = {
         metalGroup.style.display = k === 'realistic' ? '' : 'none';
         presets.style.display = k === 'realistic' ? 'flex' : 'none';
         const tip = document.querySelector('.mode-tip span:last-child');
-        if (tip) tip.textContent = currentLang() === 'en' ? toEnglish(MATERIAL_TIPS[k]) : MATERIAL_TIPS[k];
+        if (tip) tip.textContent = tr(MATERIAL_TIPS[k]);
       };
       ctx.bar.append(h('label', {}, 'Type', typeSel), colorGroup, glossGroup, metalGroup,
-        h('button', { class: 'act', html: icon('eyedropper', 22) + '<span>Sélectionner les matériaux</span>', onclick: () => eyedrop(true) }), presets);
+        h('button', { class: 'act', html: icon('eyedropper', 22) + '<span>Select materials</span>', onclick: () => eyedrop(true) }), presets);
       sync();
       setTimeout(sync); // the tip is added once the bar is built
       return () => {
@@ -1890,11 +1892,11 @@ export const MODES: Record<string, ModeSpec> = {
     },
   },
   color: {
-    okLabel: 'Couleur',
+    okLabel: 'Color',
     history: true,
-    tip: 'Pour colorier la surface, cliquez sur la liste déroulante Sélectionné. Pour afficher un aperçu de la couleur sélectionnée pour l’objet, passez sur celui-ci et cliquez dessus pour appliquer la couleur sélectionnée. Utilisez le curseur Couverture pour modifier la zone d’application de la couleur.',
+    tip: 'To colour the surface, click the Selected drop-down list. To preview the selected colour on the object, hover over it, and click it to apply the selected colour. Use the Coverage slider to change the area the colour is applied to.',
     build(ctx) {
-      // Painting edits the document directly; Annuler rolls back to this checkpoint.
+      // Painting edits the document directly; Cancel rolls back to this checkpoint.
       const doc = ctx.app.doc;
       doc.checkpoint();
       const ids = new Set(ctx.selection.map((o) => o.id));
@@ -1902,9 +1904,9 @@ export const MODES: Record<string, ModeSpec> = {
       // lies past the slider's end, so the slider starts at 100).
       const s = { color: ctx.selection[0].color, coverage: 100, whole: false };
       let picking = false;
-      const picker = colorPicker('Sélectionné', () => s.color, (c) => { s.color = c; }, () => {
+      const picker = colorPicker('Selected', () => s.color, (c) => { s.color = c; }, () => {
         picking = true;
-        ctx.app.toast('Cliquez sur un objet pour reprendre sa couleur.');
+        ctx.app.toast('Click an object to pick up its color.');
       }) as HTMLElement & { setColor?: (c: string) => void };
       const region = (id: number, face: number) => {
         const o = doc.get(id)!;
@@ -1912,14 +1914,14 @@ export const MODES: Record<string, ModeSpec> = {
       };
       ctx.app.view.paintPick = (id, face) => {
         if (picking) {
-          // Compte-gouttes: take the colour under the click instead of painting.
+          // Eyedropper: take the colour under the click instead of painting.
           picking = false;
           const src = doc.get(id);
           if (src) { s.color = faceColorOf(src, face); picker.setColor?.(s.color); }
           return;
         }
         if (!ids.has(id)) return;
-        doc.checkpoint(); // one step per stroke (Annuler / Refaire of the bar)
+        doc.checkpoint(); // one step per stroke (Undo / Redo of the bar)
         const o = doc.get(id)!;
         // A face shows one material: painting a colour replaces its texture, as in 3D Builder.
         if (s.whole) {
@@ -1947,9 +1949,9 @@ export const MODES: Record<string, ModeSpec> = {
         ctx.app.view.showPreview([{ mesh: transformed(sub, objectMatrix(o).elements), color: s.color, opacity: 0.75, onTop: true }]);
       };
       ctx.bar.append(
-        h('label', {}, 'Sélectionné', picker),
+        h('label', {}, 'Selected', picker),
         h('span', { class: 'vsep' }),
-        slider('Couverture', 0, 100, 0.5, 100, (v) => { s.coverage = v; }),
+        slider('Coverage', 0, 100, 0.5, 100, (v) => { s.coverage = v; }),
       );
 
       return () => {
@@ -1966,14 +1968,14 @@ export const MODES: Record<string, ModeSpec> = {
 };
 
 /**
- * 3D Builder's image insertion tool: a bar with Méthode (Contour, Carte de texture, Bordure,
- * Tampon; Contour by default), the method's two sliders (Niveaux and Lisse, Détail and Lisse for
- * Tampon), Textures (on: the image is laid on the object) and Inverser, with a live preview.
+ * 3D Builder's image insertion tool: a bar with Method (Outline, Height map, Edge,
+ * Stamp; Outline by default), the method's two sliders (Levels and Smooth, Detail and Smooth for
+ * Stamp), Textures (on: the image is laid on the object) and Mirror, with a live preview.
  * Size: 0.254 mm per pixel (the contour spans the long side, the reliefs one step less).
  */
 export function imageInsertMode(px: ImageData, name: string): ModeSpec {
   return {
-    okLabel: 'Importer une image',
+    okLabel: 'Import image',
     build(ctx) {
       const s = { mode: 'contour' as ImageMode, level: 0, levels: [] as number[], p1: 16, p2: 0, invert: false, textures: true, reduced: true, width: 0, widthEdited: false };
       const natural = (m: ImageMode) => (Math.max(px.width, px.height) - (m === 'contour' ? 0 : 1)) * 0.254;
@@ -1994,7 +1996,7 @@ export function imageInsertMode(px: ImageData, name: string): ModeSpec {
         return [{ mesh: placed, color: texture ? '#ffffff' : '#bcbcbc', faceColors: s.textures ? undefined : r.faceColors, texture }];
       });
       const fields = h('span', { style: 'display:contents' });
-      const widthIn = h('input', { type: 'number', step: '0.1', min: '1', 'aria-label': 'Grand côté', style: 'width:80px' }) as HTMLInputElement;
+      const widthIn = h('input', { type: 'number', step: '0.1', min: '1', 'aria-label': 'Long side', style: 'width:80px' }) as HTMLInputElement;
       widthIn.addEventListener('change', () => { s.width = Math.max(1, parseFloat(widthIn.value.replace(',', '.')) || s.width); s.widthEdited = true; run(); });
       widthIn.addEventListener('keydown', (e) => e.stopPropagation());
       const range = (label: string, min: number, max: number, value: number, set2: (v: number) => void) => {
@@ -2013,27 +2015,27 @@ export function imageInsertMode(px: ImageData, name: string): ModeSpec {
           const r = contourLevels(px, s.invert);
           s.levels = r.levels;
           s.level = r.initial;
-          items.push(range('Niveaux', 0, Math.max(0, s.levels.length - 1), s.level, (v) => { s.level = v; }), range('Lisse', 0, 8, s.p2, (v) => { s.p2 = v; }));
+          items.push(range('Levels', 0, Math.max(0, s.levels.length - 1), s.level, (v) => { s.level = v; }), range('Smooth', 0, 8, s.p2, (v) => { s.p2 = v; }));
         } else if (m === 'stamp') {
-          // Détail = dithering pattern (0-3), Lisse = block size − 1.
-          items.push(range('Détail', 0, 3, s.p1, (v) => { s.p1 = v; }), range('Lisse', 0, 8, s.p2, (v) => { s.p2 = v; }));
+          // Detail = dithering pattern (0-3), Smooth = block size − 1.
+          items.push(range('Detail', 0, 3, s.p1, (v) => { s.p1 = v; }), range('Smooth', 0, 8, s.p2, (v) => { s.p2 = v; }));
         } else {
-          // Niveaux = number of colours kept (2-256), Lisse = smoothing radius.
-          items.push(range('Niveaux', 2, 256, s.p1, (v) => { s.p1 = v; }), range('Lisse', 0, 8, s.p2, (v) => { s.p2 = v; }));
+          // Levels = number of colours kept (2-256), Smooth = smoothing radius.
+          items.push(range('Levels', 2, 256, s.p1, (v) => { s.p1 = v; }), range('Smooth', 0, 8, s.p2, (v) => { s.p2 = v; }));
         }
         fields.replaceChildren(...items);
         run(0);
       };
-      const method = h('select', { 'aria-label': 'Méthode' }, ...([['contour', 'Contour'], ['height', 'Carte de texture'], ['edge', 'Bordure'], ['stamp', 'Tampon']] as const).map(([id, l]) => h('option', { value: id }, l))) as HTMLSelectElement;
+      const method = h('select', { 'aria-label': 'Method' }, ...([['contour', 'Outline'], ['height', 'Height map'], ['edge', 'Edge'], ['stamp', 'Stamp']] as const).map(([id, l]) => h('option', { value: id }, l))) as HTMLSelectElement;
       method.addEventListener('change', () => setMode(method.value as ImageMode));
       ctx.bar.append(
-        h('label', {}, 'Méthode', method),
+        h('label', {}, 'Method', method),
         fields,
         // As 3D Builder: no size field (0.254 mm per pixel; the object is scaled afterwards), and
-        // Textures / Inverser are switches.
+        // Textures / Mirror are switches.
         h('span', { class: 'vsep' }),
         switchToggle('Textures', true, (on) => { s.textures = on; run(); }),
-        switchToggle('Inverser', false, (on) => { s.invert = on; if (s.mode === 'contour') setMode('contour'); else run(); }, 'Invert'),
+        switchToggle('Invert', false, (on) => { s.invert = on; if (s.mode === 'contour') setMode('contour'); else run(); }, 'Inverser'),
       );
       set(ctx, 'state', s);
       setMode('contour');
@@ -2041,7 +2043,7 @@ export function imageInsertMode(px: ImageData, name: string): ModeSpec {
     async apply(ctx) {
       const s = st<{ textures: boolean } | null>(ctx, 'state', null)!;
       let r = st<{ mesh: MeshData; faceColors?: Uint32Array; o: Parameters<typeof insertImage>[1] } | null>(ctx, 'result', null);
-      if (!r) throw new Error('Aperçu en cours de calcul.');
+      if (!r) throw new Error('Preview being computed.');
       const texture = s.textures ? imageTexture(r.mesh, px, r.o) : undefined;
       const doc = ctx.app.doc;
       doc.checkpoint();

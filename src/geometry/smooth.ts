@@ -4,7 +4,7 @@
 // - default: each pass splits the shell 1→4 at edge midpoints while it has fewer than 4096
 //   VERTICES, then runs 10 iterations of the HC Laplacian smoother (Vollmer et al.) with α = 0.2,
 //   β = 0.8 and edge weights equal to the average angle opposite the edge;
-// - "Bords lisses": each pass is one Loop subdivision step (faces ×4 per pass), no smoothing.
+// - "Smooth edges": each pass is one Loop subdivision step (faces ×4 per pass), no smoothing.
 import type { MeshData } from '../core/mesh-data';
 import { merged } from '../core/mesh-data';
 import { shells } from '../repair/topology';
@@ -129,7 +129,7 @@ export function hcSmooth(m: MeshData, iterations = 10, alpha = 0.2, beta = 0.8):
   return { positions: Float32Array.from(q), indices: m.indices };
 }
 
-/** The Smooth tool: `passes` = slider level; `smoothEdges` = "Bords lisses" (Loop subdivision). */
+/** The Smooth tool: `passes` = slider level; `smoothEdges` = "Smooth edges" (Loop subdivision). */
 export function smoothTool(m: MeshData, passes: number, smoothEdges: boolean): MeshData {
   if (passes <= 0) return m;
   const parts = splitShells(m).map((part) => {

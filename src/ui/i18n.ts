@@ -1,26 +1,26 @@
-// Interface language. The interface is written in French; in English, the visible texts (text nodes,
+// Interface language. The interface is written in English; in French, the visible texts (text nodes,
 // tooltips, accessible names, placeholders, the window title, confirmation messages) are swapped for
-// their translation as they appear, and swapped back when French is chosen again.
-import EN from './i18n-en.json';
+// their translation (i18n-fr.json) as they appear, and swapped back when English is chosen again.
+import FR from './i18n-fr.json';
 
 export type Lang = 'en' | 'fr';
 
 const exact = new Map<string, string>();
 const patterns: { re: RegExp; to: string; keys: number[] }[] = [];
-for (const [fr, en] of Object.entries(EN as Record<string, string>)) {
-  if (!/\{\d+\}/.test(fr)) { exact.set(fr, en); continue; }
-  // « … {0} … » → a regular expression capturing each placeholder.
+for (const [en, fr] of Object.entries(FR as Record<string, string>)) {
+  if (!/\{\d+\}/.test(en)) { exact.set(en, fr); continue; }
+  // "… {0} …" → a regular expression capturing each placeholder.
   const keys: number[] = [];
-  const src = fr.split(/(\{\d+\})/).map((part) => {
+  const src = en.split(/(\{\d+\})/).map((part) => {
     const m = part.match(/^\{(\d+)\}$/);
     if (m) { keys.push(+m[1]); return '(.+?)'; }
     return part.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
   }).join('');
-  patterns.push({ re: new RegExp(`^${src}$`, 's'), to: en, keys });
+  patterns.push({ re: new RegExp(`^${src}$`, 's'), to: fr, keys });
 }
 
-/** English for a French interface text (unchanged when unknown). */
-export function toEnglish(text: string): string {
+/** French for an English interface text (unchanged when unknown). */
+export function toFrench(text: string): string {
   const t = text.trim();
   if (!t) return text;
   let out = exact.get(t);
@@ -31,7 +31,7 @@ export function toEnglish(text: string): string {
       const m = t.match(p.re);
       if (!m) continue;
       out = p.to;
-      p.keys.forEach((k, i) => { out = out!.split(`{${k}}`).join(toEnglish(m[i + 1])); });
+      p.keys.forEach((k, i) => { out = out!.split(`{${k}}`).join(toFrench(m[i + 1])); });
       break;
     }
   }
@@ -49,7 +49,7 @@ export function systemLang(): Lang {
 const ATTRS = ['title', 'aria-label', 'placeholder'];
 const original = new WeakMap<Node, string>();
 const originalAttr = new WeakMap<Element, Map<string, string>>();
-let current: Lang = 'fr';
+let current: Lang = 'en';
 let observer: MutationObserver | null = null;
 let applying = false;
 
@@ -58,26 +58,27 @@ function translateText(node: Text): void {
   if (!parent || parent.closest('script, style, textarea, [contenteditable], [data-no-i18n]')) return;
   const value = node.nodeValue ?? '';
   const known = original.get(node);
-  // A text changed by the app since the last pass: take it as the new French text.
-  const fr = known !== undefined && toEnglish(known) === value ? known : value;
-  // A label whose meaning differs from the dictionary's carries its own English (data-en).
-  const own = parent.getAttribute('data-en');
-  const en = own !== null && parent.childNodes.length === 1 ? own : toEnglish(fr);
-  if (en !== fr) { original.set(node, fr); if (value !== en) node.nodeValue = en; }
+  // A text changed by the app since the last pass: take it as the new English text.
+  const en = known !== undefined && toFrench(known) === value ? known : value;
+  // A label whose meaning differs from the dictionary's carries its own French (data-fr).
+  const own = parent.getAttribute('data-fr');
+  const fr = own !== null && parent.childNodes.length === 1 ? own : toFrench(en);
+  if (fr !== en) { original.set(node, en); if (value !== fr) node.nodeValue = fr; }
 }
 
 function translateAttrs(el: Element): void {
+  if (el.closest('[data-no-i18n]')) return;
   for (const a of ATTRS) {
     const value = el.getAttribute(a);
     if (!value) continue;
     let map = originalAttr.get(el);
     const known = map?.get(a);
-    const fr = known !== undefined && toEnglish(known) === value ? known : value;
-    const en = toEnglish(fr);
-    if (en === fr) continue;
+    const en = known !== undefined && toFrench(known) === value ? known : value;
+    const fr = toFrench(en);
+    if (fr === en) continue;
     if (!map) { map = new Map(); originalAttr.set(el, map); }
-    map.set(a, fr);
-    if (value !== en) el.setAttribute(a, en);
+    map.set(a, en);
+    if (value !== fr) el.setAttribute(a, fr);
   }
 }
 
@@ -97,20 +98,20 @@ function translate(root: Node): void {
 function restore(root: Node): void {
   walk(root, (n) => {
     if (n.nodeType === Node.TEXT_NODE) {
-      const fr = original.get(n);
-      if (fr !== undefined) n.nodeValue = fr;
+      const en = original.get(n);
+      if (en !== undefined) n.nodeValue = en;
       original.delete(n);
     } else if (n.nodeType === Node.ELEMENT_NODE) {
       const map = originalAttr.get(n as Element);
       if (!map) return;
-      for (const [a, fr] of map) if ((n as Element).getAttribute(a) === toEnglish(fr)) (n as Element).setAttribute(a, fr);
+      for (const [a, en] of map) if ((n as Element).getAttribute(a) === toFrench(en)) (n as Element).setAttribute(a, en);
       originalAttr.delete(n as Element);
     }
   });
 }
 
 const nativeConfirm = window.confirm.bind(window);
-let titleFr = '';
+let titleEn = '';
 
 /** Shows the interface in `lang` from now on (the DOM is translated as it changes). */
 export function setLang(lang: Lang): void {
@@ -118,14 +119,14 @@ export function setLang(lang: Lang): void {
   document.documentElement.lang = lang;
   observer?.disconnect();
   observer = null;
-  if (lang === 'fr') {
+  if (lang === 'en') {
     restore(document.body);
-    if (titleFr) document.title = titleFr;
+    if (titleEn) document.title = titleEn;
     window.confirm = nativeConfirm;
     return;
   }
   translate(document.body);
-  window.confirm = (msg?: string) => nativeConfirm(msg === undefined ? msg : toEnglish(String(msg)));
+  window.confirm = (msg?: string) => nativeConfirm(msg === undefined ? msg : toFrench(String(msg)));
   observer = new MutationObserver((records) => {
     if (applying) return;
     applying = true;
@@ -136,15 +137,18 @@ export function setLang(lang: Lang): void {
         else if (r.type === 'attributes' && r.target.nodeType === Node.ELEMENT_NODE) translateAttrs(r.target as Element);
       }
       const title = document.title;
-      const enTitle = toEnglish(title);
-      if (enTitle !== title) { titleFr = title; document.title = enTitle; }
+      const frTitle = toFrench(title);
+      if (frTitle !== title) { titleEn = title; document.title = frTitle; }
     } finally {
       applying = false;
     }
   });
   observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
-  const t = document.title, en = toEnglish(t);
-  if (en !== t) { titleFr = t; document.title = en; }
+  const t = document.title, fr = toFrench(t);
+  if (fr !== t) { titleEn = t; document.title = fr; }
 }
 
 export const currentLang = (): Lang => current;
+
+/** A text in the interface language (for texts drawn or stored outside the DOM). */
+export const tr = (text: string): string => (current === 'fr' ? toFrench(text) : text);

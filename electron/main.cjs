@@ -83,7 +83,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!file.startsWith(DIST + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(DIST, 'index.html');
       return net.fetch(pathToFileURL(file).toString());
     });
-    // Installed fonts for the Relief, the camera (video only) for Add > Camera, writing to the
+    // Installed fonts for the Emboss, the camera (video only) for Add > Camera, writing to the
     // clipboard; only for the app's own page, nothing else.
     const allowed = new Set(['local-fonts', 'media', 'clipboard-sanitized-write', 'fullscreen']);
     const own = (url) => typeof url === 'string' && url.startsWith(HOST + '/');

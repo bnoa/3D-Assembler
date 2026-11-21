@@ -1,6 +1,6 @@
 // Session recovery, as 3D Builder does it: while the scene has unsaved changes, a copy of it is
 // kept per window (here: one IndexedDB entry per browser tab). At start-up, a copy whose tab is no
-// longer open (its Web Lock is not held) is offered: Continuer reloads it, Ignorer throws it away.
+// longer open (its Web Lock is not held) is offered: Continue reloads it, Ignore throws it away.
 // 3D Builder writes a 3MF; here the copy is the scene's own arrays (stored by structured clone,
 // no XML nor zip on the main thread). Copies written by older versions hold a 3MF blob (data).
 import type { Material, ModelInfo, Vec3 } from '../core/model';

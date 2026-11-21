@@ -118,6 +118,8 @@ The GitHub Actions workflow **Installers** (`.github/workflows/installers.yml`) 
 
 To keep packages out of a synced folder (OneDrive, Dropbox…), set `store-dir` and `virtual-store-dir` in a local `.npmrc` (ignored by git).
 
+**Languages.** The interface is written in English in the code. French is a translation shown on top of it: `src/ui/i18n-fr.json` maps each English text to its French (`{0}`, `{1}`… stand for values). A label whose French differs from the dictionary's carries its own with a `data-fr` attribute. To add a text, write it in English and add its French to the dictionary; `python3 tools/find-french.py` lists any French left in the code (exit code 1 when it finds some).
+
 The comparison tests with 3D Builder are optional. They read, when present, the catalog of a local installation (`ASSEMBLER3D_3DB_CATALOG`) and reference files (`ASSEMBLER3D_REFERENCE_DIR`), and are skipped otherwise. None of these files are distributed.
 
 **Technical stack:** TypeScript, [three.js](https://threejs.org/) (3D view), [manifold-3d](https://github.com/elalish/manifold) (solid operations), [Vite](https://vite.dev/), [Electron](https://www.electronjs.org/) (desktop app).

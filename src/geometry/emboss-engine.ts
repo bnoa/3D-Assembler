@@ -1,4 +1,4 @@
-// Emboss engine modelled on 3D Builder's (see docs/3d-builder-tools.md, "Le moteur du Relief"):
+// Emboss engine modelled on 3D Builder's (see docs/3d-builder-tools.md, "The Emboss engine"):
 // no boolean operation. A projector maps the surface to a 2D UV space; the motif contours are cut
 // into the triangles of the facing patch in that space; then the vertices under the motif are
 // copied and moved along the projection direction, with walls along the motif boundary.
@@ -27,10 +27,10 @@ export interface EmbossOptions {
   offsetV: number;
   rotation: number; // degrees
   depth: number; // mm: > 0 raised, < 0 engraved
-  /** 3D Builder's "Biseau": a 45° bevelled roof (straight skeleton) instead of vertical walls. */
+  /** 3D Builder's "Bevel": a 45° bevelled roof (straight skeleton) instead of vertical walls. */
   bevel?: boolean;
   /**
-   * Bevel height as a fraction of the roof's top (3D Builder's Biseau "Z", shown in %, default 50):
+   * Bevel height as a fraction of the roof's top (3D Builder's Bevel "Z", shown in %, default 50):
    * the 45° roof is cut flat at this fraction of its highest point. Without it, |depth| in mm.
    */
   bevelHeight?: number;
@@ -233,7 +233,7 @@ export async function embossMesh(input: MeshData, o: EmbossOptions): Promise<Emb
   const vtx = (i: number): V3 => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
   const proj = makeProjector(input, o);
 
-  // Motif in UV (rotated about its centre).
+  // Pattern in UV (rotated about its centre).
   const ang = (o.rotation * Math.PI) / 180;
   const rotated: Polygon[] = o.outline.filter((p) => p.length >= 3).map((p) => p.map(([x, y]) => [x * Math.cos(ang) - y * Math.sin(ang), x * Math.sin(ang) + y * Math.cos(ang)] as V2));
   // Clean outline of the filled contours (overlaps merged, as in 3D Builder): the
@@ -604,7 +604,7 @@ function needsCut(uv: V2[], box: Rect, leaves: Rect[], segs: [V2, V2][]): boolea
   for (const [a, b] of segs) {
     if (Math.max(a[0], b[0]) < x0 || Math.min(a[0], b[0]) > x1 || Math.max(a[1], b[1]) < y0 || Math.min(a[1], b[1]) > y1) continue;
     for (let k = 0; k < 3; k++) if (segsCross(a, b, uv[k], uv[(k + 1) % 3])) return true;
-    // Contour vertex strictly inside the triangle.
+    // Outline vertex strictly inside the triangle.
     const inTri = (p: V2) => {
       const s = (q: V2, r: V2) => (r[0] - q[0]) * (p[1] - q[1]) - (r[1] - q[1]) * (p[0] - q[0]);
       const d1 = s(uv[0], uv[1]), d2 = s(uv[1], uv[2]), d3 = s(uv[2], uv[0]);
@@ -698,7 +698,7 @@ async function buildRoof(wasm: ManifoldToplevel, motif: CrossSection, depthMm: n
           }
         }
       }
-      if (!sk) throw new Error('Biseau impossible pour ce motif (squelette droit non calculable).');
+      if (!sk) throw new Error('Bevel not possible for this pattern (straight skeleton cannot be computed).');
       for (const face of sk.polygons) {
         const vs = face.map((i) => sk.vertices[i]);
         let poly: Polygon = vs.map(([x, y]) => [x, y] as V2);

@@ -1,4 +1,4 @@
-// Recent files, as 3D Builder's "Récent" list (Ajouter panel and home screen): the last files
+// Recent files, as 3D Builder's "Recent" list (Add panel and home screen): the last files
 // opened or inserted, kept in the browser (IndexedDB) with a thumbnail, newest first.
 
 export interface RecentEntry {

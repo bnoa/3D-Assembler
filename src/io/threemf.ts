@@ -20,7 +20,7 @@ export interface ThreeMFObject {
   faceColors?: Uint32Array;
   /** Textured triangles (3MF texture2d / texture2dgroup). */
   texture?: ObjectTexture;
-  /** 3D Builder's material: Réaliste as pbmetallic, Translucide as translucent display properties. */
+  /** 3D Builder's material: Realistic as pbmetallic, Translucent as translucent display properties. */
   material?: Material;
   /**
    * Object transform as in the 3MF build item (row vectors: m00 m01 m02 m10 … m32, mm), for
@@ -48,7 +48,7 @@ export function unzip3MF(data: Uint8Array): Record<string, Uint8Array> {
     filter: (f) => {
       if (!/.(rels|xml|model|png|jpe?g)$/i.test(f.name)) return false;
       total += f.originalSize;
-      if (f.originalSize > MAX_PART || total > MAX_TOTAL) throw new Error('Fichier 3MF trop volumineux ou endommagé.');
+      if (f.originalSize > MAX_PART || total > MAX_TOTAL) throw new Error('The 3MF file is too large or damaged.');
       return true;
     },
   });
@@ -65,8 +65,8 @@ export function read3MF(data: Uint8Array): ThreeMFObject[] {
   for (const el of all(model, 'basematerials')) {
     colorGroups.set(el.getAttribute('id')!, all(el, 'base').map((b) => normColor(b.getAttribute('displaycolor'))));
   }
-  // Display properties of base materials, as 3D Builder writes them: pbmetallic (Réaliste) and
-  // translucent (Translucide, its colour in the attenuation, the base colour white).
+  // Display properties of base materials, as 3D Builder writes them: pbmetallic (Realistic) and
+  // translucent (Translucent, its colour in the attenuation, the base colour white).
   const displays = new Map<string, { material: Material; color?: string }[]>();
   for (const el of all(model, 'pbmetallicdisplayproperties')) {
     displays.set(el.getAttribute('id')!, all(el, 'pbmetallic').map((p) => ({ material: { kind: 'realistic', gloss: 1 - clamp01(+(p.getAttribute('roughness') ?? 0.5)), metallic: +(p.getAttribute('metallicness') ?? 0) >= 0.5 } })));
@@ -233,7 +233,7 @@ export function write3MF(objects: ThreeMFObject[], _title = '', info?: Partial<T
   const palette = new Set(objects.map((o) => (o.color ?? '#9aa3ad').toLowerCase()));
   for (const o of objects) o.faceColors?.forEach((c) => { if (c !== NO_PAINT) palette.add(hex(c)); });
   const colors = [...palette];
-  let res = `<basematerials id="1">${colors.map((c, i) => `<base name="Couleur ${i + 1}" displaycolor="${c.toUpperCase()}FF"/>`).join('')}</basematerials>`;
+  let res = `<basematerials id="1">${colors.map((c, i) => `<base name="Color ${i + 1}" displaycolor="${c.toUpperCase()}FF"/>`).join('')}</basematerials>`;
   let build = '';
   // Textures: one PNG and texture2d per image, one texture2dgroup per object and image.
   const pngs: Record<string, Uint8Array> = {};
@@ -259,7 +259,7 @@ export function write3MF(objects: ThreeMFObject[], _title = '', info?: Partial<T
       groups.set(i + ':' + k, { id: nextId++, texid, coords: [] });
     });
   });
-  // 3D Builder's materials: Réaliste in pbmetallic display properties, Translucide in translucent
+  // 3D Builder's materials: Realistic in pbmetallic display properties, Translucent in translucent
   // ones (colour as attenuation, base colour white); each kind with its own base materials.
   const realistic = objects.filter((o) => o.material?.kind === 'realistic');
   const translucent = objects.filter((o) => o.material?.kind === 'translucent');
@@ -300,7 +300,7 @@ export function write3MF(objects: ThreeMFObject[], _title = '', info?: Partial<T
       tr.push(`<triangle v1="${t[k]}" v2="${t[k + 1]}" v3="${t[k + 2]}"${paint}/>`);
     }
     const pindex = colors.indexOf((o.color ?? '#9aa3ad').toLowerCase());
-    // Aucun(e): no material at all, as 3D Builder writes it.
+    // None: no material at all, as 3D Builder writes it.
     const ref = matRef.get(o) ?? (o.material?.kind === 'none' ? '' : ` pid="1" pindex="${pindex}"`);
     res += `<object id="${id}" type="model" name="${escapeXml(o.name)}"${ref}><mesh><vertices>${v.join('')}</vertices><triangles>${tr.join('')}</triangles></mesh></object>`;
     build += o.transform ? `<item objectid="${id}" transform="${o.transform.map(fmt).join(' ')}"/>` : `<item objectid="${id}"/>`;
@@ -342,7 +342,7 @@ function findModelPath(files: Record<string, Uint8Array>): string {
     if (m && files[m[1]]) return m[1];
   }
   const any = Object.keys(files).find((k) => k.toLowerCase().endsWith('.model'));
-  if (!any) throw new Error('Fichier 3MF sans modèle 3D.');
+  if (!any) throw new Error('3MF file with no 3D model.');
   return any;
 }
 

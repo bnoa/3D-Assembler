@@ -17,7 +17,7 @@ import { icon } from './icons';
 import { download, h, pickFiles } from './dom';
 import { addRecent, listRecent, recentFile } from '../io/recent';
 import { type RecoveryEntry, type RecoveryScene, clearRecovery, orphanRecoveries, recoverySession, saveRecovery } from '../io/recovery';
-import { type Lang, currentLang, setLang, systemLang, toEnglish } from './i18n';
+import { type Lang, currentLang, setLang, systemLang, tr } from './i18n';
 import { type ModeContext, type ModeSpec, MODES, imageInsertMode } from './modes';
 import { type Bed, DEFAULT_BED } from '../analysis/printability';
 import { imageData } from '../geometry/image-insert';
@@ -26,12 +26,12 @@ import { settleRotation } from '../geometry/settle';
 
 type Tab = 'insert' | 'object' | 'edit' | 'paint' | 'view' | 'help';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'insert', label: 'Insérer' },
-  { id: 'object', label: 'Objet' },
-  { id: 'edit', label: 'Modifier' },
-  { id: 'paint', label: 'Pinceau' },
-  { id: 'view', label: 'Affichage' },
-  { id: 'help', label: 'Aide' },
+  { id: 'insert', label: 'Insert' },
+  { id: 'object', label: 'Object' },
+  { id: 'edit', label: 'Edit' },
+  { id: 'paint', label: 'Paint' },
+  { id: 'view', label: 'View' },
+  { id: 'help', label: 'Help' },
 ];
 
 /** Text safe to put in HTML (names come from file names). */
@@ -40,16 +40,16 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
 /** Colour of an imported object whose file has none (3D Builder's grey). */
 const IMPORT_GREY = '#bcbcbc';
 
-/** Drag data of a shape dragged from the Insérer ribbon onto the scene. */
+/** Drag data of a shape dragged from the Insert ribbon onto the scene. */
 const PRIMITIVE_DRAG = 'application/x-3d-assembler-shape';
 
 export const UNITS = {
   micron: { label: 'Micron', short: 'µm', mm: 0.001 },
-  mm: { label: 'Millimètre', short: 'mm', mm: 1 },
-  cm: { label: 'Centimètre', short: 'cm', mm: 10 },
-  inch: { label: 'Pouce', short: 'po', mm: 25.4 }, // 3D Builder's French abbreviations (in English: in, ft)
-  foot: { label: 'Pied', short: 'pi', mm: 304.8 },
-  m: { label: 'Mètre', short: 'm', mm: 1000 },
+  mm: { label: 'Millimeter', short: 'mm', mm: 1 },
+  cm: { label: 'Centimeter', short: 'cm', mm: 10 },
+  inch: { label: 'Inch', short: 'in', mm: 25.4 }, // in French: Inch / po, Foot / pi (3D Builder's abbreviations)
+  foot: { label: 'Foot', short: 'ft', mm: 304.8 },
+  m: { label: 'Meter', short: 'm', mm: 1000 },
 } as const;
 export type Unit = keyof typeof UNITS;
 
@@ -57,13 +57,13 @@ interface Prefs {
   unit: Unit;
   theme: 'system' | 'light' | 'dark';
   bed: Bed;
-  align: boolean; // 3D Builder's "Alignement" (on by default)
+  align: boolean; // 3D Builder's "Snap" (on by default)
   collision: boolean;
   /** Interface language: the system's (French for a French system, English otherwise) or a choice. */
   lang: 'auto' | Lang;
   /** Look for a new version at startup (the request only asks GitHub for the latest version). */
   updateCheck: boolean;
-  /** « Ne plus afficher ce message » of the warning before saving in a format other than 3MF. */
+  /** "Do not show this message again" of the warning before saving in a format other than 3MF. */
   hideFormatWarning?: boolean;
   /** Version whose update banner was closed: not shown again for it. */
   skippedVersion?: string;
@@ -136,7 +136,7 @@ export class App {
   private viewEl = h('div', { class: 'view' });
   private tbar = h('div', { class: 'tbar hidden' });
   private toasts = h('div', { class: 'toasts' });
-  private busyEl = h('div', { class: 'busy hidden' }, 'Traitement de l’opération…');
+  private busyEl = h('div', { class: 'busy hidden' }, 'Processing operation…');
   private home = h('div', { class: 'home' });
   private drawer = h('nav', { class: 'drawer hidden' });
   private scrim = h('div', { class: 'scrim hidden' });
@@ -145,7 +145,7 @@ export class App {
    * the interval waits for its end), and at once when the tab is hidden or closed. Off until the
    * start-up prompt is answered. */
   private backupReady = false;
-  /** The browser's install offer (« Installer l'application » in the menu while it is available). */
+  /** The browser's install offer ("Install app" in the menu while it is available). */
   private installPrompt: (Event & { prompt(): Promise<void> }) | null = null;
   private backupTimer = 0;
   private backupLast = 0;
@@ -196,7 +196,7 @@ export class App {
       this.buildDrawer();
     });
     window.addEventListener('appinstalled', () => { this.installPrompt = null; this.buildDrawer(); });
-    // Files opened with the installed app (« Ouvrir avec », double click on a .3mf / .stl…).
+    // Files opened with the installed app ("Open with", double click on a .3mf / .stl…).
     const lq = (window as unknown as { launchQueue?: { setConsumer(f: (p: { files?: { getFile(): Promise<File> }[] }) => void): void } }).launchQueue;
     lq?.setConsumer((p) => {
       if (!p.files?.length) return;
@@ -266,11 +266,11 @@ export class App {
       if (keep) this.scheduleBackup();
     };
     const el: HTMLElement = h('div', { class: 'dialog' },
-      h('div', { class: 'box', role: 'alertdialog', 'aria-label': 'Récupération' },
-        h('p', {}, 'La dernière session s’est fermée avec des modifications non enregistrées. Les récupérer ?'),
+      h('div', { class: 'box', role: 'alertdialog', 'aria-label': 'Recovery' },
+        h('p', {}, 'The last session closed with unsaved changes. Recover them?'),
         h('div', { class: 'btns' },
-          h('button', { class: 'primary', onclick: answer(true) }, 'Continuer'),
-          h('button', { onclick: answer(false) }, 'Ignorer'))));
+          h('button', { class: 'primary', onclick: answer(true) }, 'Continue'),
+          h('button', { onclick: answer(false) }, 'Ignore'))));
     document.body.append(el);
   }
 
@@ -321,7 +321,7 @@ export class App {
     this.renderSide();
     this.renderTbar();
     this.updateInvalidToast();
-    document.title = `${currentLang() === 'en' ? toEnglish(this.doc.name) : this.doc.name}${this.doc.dirty ? ' *' : ''} - 3D Assembler`;
+    document.title = `${tr(this.doc.name)}${this.doc.dirty ? ' *' : ''} - 3D Assembler`;
   }
 
   private renderTop(): void {
@@ -335,11 +335,11 @@ export class App {
           }, t.label))),
         h('div', { class: 'spacer' }),
         h('div', { class: 'quick' },
-          h('button', { title: 'Imprimer en 3D', disabled: !this.doc.objects.length, onclick: () => this.enterMode(MODES.print3d), html: `${icon('print')}<span class="label">Imprimer en 3D</span>` }),
-          h('button', { title: 'Enregistrer', disabled: !this.doc.objects.length, onclick: () => this.save(), html: icon('save') }),
+          h('button', { title: '3D print', disabled: !this.doc.objects.length, onclick: () => this.enterMode(MODES.print3d), html: `${icon('print')}<span class="label">3D print</span>` }),
+          h('button', { title: 'Save', disabled: !this.doc.objects.length, onclick: () => this.save(), html: icon('save') }),
           h('span', { class: 'sep' }),
-          h('button', { title: 'Annuler (Ctrl+Z)', disabled: !this.doc.canUndo, onclick: () => this.doc.undo(), html: icon('undo') }),
-          h('button', { title: 'Refaire (Ctrl+Y)', disabled: !this.doc.canRedo, onclick: () => this.doc.redo(), html: icon('redo') }),
+          h('button', { title: 'Undo (Ctrl+Z)', disabled: !this.doc.canUndo, onclick: () => this.doc.undo(), html: icon('undo') }),
+          h('button', { title: 'Redo (Ctrl+Y)', disabled: !this.doc.canRedo, onclick: () => this.doc.redo(), html: icon('redo') }),
         ),
       ),
     );
@@ -364,9 +364,9 @@ export class App {
     switch (this.tab) {
       case 'insert':
         items.push(
-          this.rb('Ajouter', 'add', () => void this.addPanel(), { title: 'Fichiers récents, fichier 3D, image ou photo' }),
+          this.rb('Add', 'add', () => void this.addPanel(), { title: 'Recent files, 3D file, image or photo' }),
           sep(),
-          this.rb('Personnalisé', 'custom', () => this.customShapeDialog(), { title: 'Forme paramétrique aux dimensions voulues' }),
+          this.rb('Custom', 'custom', () => this.customShapeDialog(), { title: 'Parametric shape with the dimensions you want' }),
           sep(),
         );
         // As 3D Builder: a click puts the shape in the middle of the scene, a drag drops it where wanted.
@@ -379,62 +379,62 @@ export class App {
         break;
       case 'object':
         items.push(
-          this.rb('Dupliquer', 'duplicate', () => this.duplicate(), { disabled: !n }),
-          this.rb('Copier', 'copy', () => this.copy(), { disabled: !n }),
-          this.rb('Couper', 'cut', () => this.cut(), { disabled: !n }),
-          this.rb('Coller', 'paste', () => this.paste(), { disabled: !this.clipboard.length }),
-          this.rb('Supprimer', 'delete', () => this.deleteSelection(), { disabled: !n }),
+          this.rb('Duplicate', 'duplicate', () => this.duplicate(), { disabled: !n }),
+          this.rb('Copy', 'copy', () => this.copy(), { disabled: !n }),
+          this.rb('Cut', 'cut', () => this.cut(), { disabled: !n }),
+          this.rb('Paste', 'paste', () => this.paste(), { disabled: !this.clipboard.length }),
+          this.rb('Delete', 'delete', () => this.deleteSelection(), { disabled: !n }),
           sep(),
-          this.rb('Positionner', 'layFlat', () => this.enterMode(MODES.position), { disabled: !n, title: 'Faire basculer l’objet à la souris ; il retombe à plat sur le plateau' }),
-          this.rb('Inverser', 'mirror', () => this.mirrorFlyout(), { disabled: !n }),
-          this.rb('Mesure', 'measure', () => this.enterMode(MODES.measure), { disabled: !this.doc.objects.length, title: 'Distance entre deux points cliqués sur les objets' }),
+          this.rb('Settle', 'layFlat', () => this.enterMode(MODES.position), { disabled: !n, title: 'Tilt the object with the mouse; it falls back flat onto the plate' }),
+          this.rb('Mirror', 'mirror', () => this.mirrorFlyout(), { disabled: !n }),
+          this.rb('Measure', 'measure', () => this.enterMode(MODES.measure), { disabled: !this.doc.objects.length, title: 'Distance between two points clicked on the objects' }),
         );
         break;
       case 'edit':
         items.push(
-          this.rb('Simplifier', 'simplify', () => this.enterMode(MODES.simplify), { disabled: !n }),
-          this.rb('Fractionner', 'split', () => this.enterMode(MODES.split), { disabled: !n }),
-          this.rb('Lisse', 'smooth', () => this.enterMode(MODES.smooth), { disabled: !n }),
-          this.rb('Relief', 'emboss', () => this.enterMode(MODES.emboss), { disabled: !n, title: 'Texte, forme ou image en relief ou gravé' }),
-          this.rb('Extruder vers le bas', 'extrude', () => this.enterMode(MODES.extrudeDown), { disabled: !n }),
+          this.rb('Simplify', 'simplify', () => this.enterMode(MODES.simplify), { disabled: !n }),
+          this.rb('Split', 'split', () => this.enterMode(MODES.split), { disabled: !n }),
+          this.rb('Smooth', 'smooth', () => this.enterMode(MODES.smooth), { disabled: !n }),
+          this.rb('Emboss', 'emboss', () => this.enterMode(MODES.emboss), { disabled: !n, title: 'Embossed or engraved text, shape or image' }),
+          this.rb('Extrude down', 'extrude', () => this.enterMode(MODES.extrudeDown), { disabled: !n }),
           sep(),
-          this.rb('Fusionner', 'union', () => this.boolean('union'), { disabled: !n }),
-          this.rb('Définir une intersection', 'intersect', () => this.boolean('intersect'), { disabled: n !== 2, title: 'Garde la partie commune des deux objets sélectionnés' }),
-          this.rb('Soustraire', 'subtract', () => this.boolean('subtract'), { disabled: n !== 1 || !this.overlapsOther(sel[0]), title: 'Retire l’objet sélectionné de tous les objets qu’il touche' }),
+          this.rb('Merge', 'union', () => this.boolean('union'), { disabled: !n }),
+          this.rb('Intersect', 'intersect', () => this.boolean('intersect'), { disabled: n !== 2, title: 'Keeps the common part of the two selected objects' }),
+          this.rb('Subtract', 'subtract', () => this.boolean('subtract'), { disabled: n !== 1 || !this.overlapsOther(sel[0]), title: 'Removes the selected object from all objects it touches' }),
           sep(),
-          this.rb('Creux', 'hollow', () => this.enterMode(MODES.hollow), { disabled: !n }),
+          this.rb('Hollow', 'hollow', () => this.enterMode(MODES.hollow), { disabled: !n }),
         );
         break;
       case 'paint':
         items.push(
-          this.rb('Matériau', 'material', () => this.enterMode(MODES.material), { disabled: !n }),
+          this.rb('Material', 'material', () => this.enterMode(MODES.material), { disabled: !n }),
           sep(),
-          this.rb('Couleur', 'color', () => this.enterMode(MODES.color), { disabled: !n, title: 'Peindre une zone de l’objet' }),
-          this.rb('Texture', 'texture', () => this.enterMode(MODES.texture), { disabled: !n, title: 'Appliquer une image comme papier peint' }),
+          this.rb('Color', 'color', () => this.enterMode(MODES.color), { disabled: !n, title: 'Paint an area of the object' }),
+          this.rb('Texture', 'texture', () => this.enterMode(MODES.texture), { disabled: !n, title: 'Apply an image as wallpaper' }),
         );
         break;
       case 'view': {
         const toggle = (label: string, ico: string, key: keyof ViewSettings) =>
           this.rb(label, ico, () => { this.view.applySettings({ [key]: !s[key] } as Partial<ViewSettings>); this.refresh(); }, { on: !!s[key] });
         items.push(
-          this.rb('Centrer la vue', 'center', () => this.frameAll()),
+          this.rb('Center view', 'center', () => this.frameAll()),
           sep(),
-          toggle('Ombrage', 'shading', 'shading'),
-          toggle('Ombres', 'shadows', 'shadows'),
-          toggle('Couleurs', 'colors', 'colors'),
-          toggle('Reflets', 'reflections', 'reflections'),
-          toggle('Lissage', 'smoothing', 'smoothing'),
+          toggle('Shading', 'shading', 'shading'),
+          toggle('Shadows', 'shadows', 'shadows'),
+          toggle('Colors', 'colors', 'colors'),
+          toggle('Reflections', 'reflections', 'reflections'),
+          toggle('Smoothing', 'smoothing', 'smoothing'),
           sep(),
-          toggle('Rendu filaire', 'wireframe', 'wireframe'),
-          this.rb('Grille', 'grid', () => this.gridFlyout()),
+          toggle('Wireframe', 'wireframe', 'wireframe'),
+          this.rb('Grid', 'grid', () => this.gridFlyout()),
           sep(),
-          toggle('Rayon X', 'xray', 'xray'),
+          toggle('X-ray', 'xray', 'xray'),
         );
         break;
       }
       case 'help':
-        // À propos is in Paramètres (and Ctrl+B).
-        items.push(this.rb('Prise en main', 'help', () => this.showHelp()));
+        // About is in Settings (and Ctrl+B).
+        items.push(this.rb('Getting started', 'help', () => this.showHelp()));
         break;
     }
     r.replaceChildren(...items);
@@ -448,27 +448,27 @@ export class App {
       h('button', { class: 'cmd', disabled, title: label, onclick: fn, html: `${icon(ico)}<span>${label}</span>` });
     this.side.classList.toggle('collapsed', c);
     this.side.replaceChildren(
-      h('button', { class: 'collapse', title: c ? 'Développer le volet' : 'Réduire le volet', html: icon(c ? 'chevronLeft' : 'chevronRight'), onclick: () => { this.sideCollapsed = !c; this.renderSide(); } }),
-      cmd('Grouper', 'group', () => this.group(), n < 2),
-      cmd('Dissocier', 'ungroup', () => this.ungroup(), n !== 1 || partCount(this.doc.selected[0].mesh) < 2),
-      cmd('Sélectionner tout', 'selectAll', () => this.doc.select(this.doc.objects.map((o) => o.id)), !all || n === all),
-      cmd('Tout désélectionner', 'deselect', () => this.doc.select([]), !n),
-      cmd('Inverser la sélection', 'invert', () => this.doc.select(this.doc.objects.filter((o) => !this.doc.selection.has(o.id)).map((o) => o.id)), !all),
+      h('button', { class: 'collapse', title: c ? 'Expand panel' : 'Collapse panel', html: icon(c ? 'chevronLeft' : 'chevronRight'), onclick: () => { this.sideCollapsed = !c; this.renderSide(); } }),
+      cmd('Group', 'group', () => this.group(), n < 2),
+      cmd('Ungroup', 'ungroup', () => this.ungroup(), n !== 1 || partCount(this.doc.selected[0].mesh) < 2),
+      cmd('Select all', 'selectAll', () => this.doc.select(this.doc.objects.map((o) => o.id)), !all || n === all),
+      cmd('Deselect all', 'deselect', () => this.doc.select([]), !n),
+      cmd('Invert selection', 'invert', () => this.doc.select(this.doc.objects.filter((o) => !this.doc.selection.has(o.id)).map((o) => o.id)), !all),
       (() => {
-        // 3D Builder's "Sélection temporaire": switches between single and additive selection.
-        const b = cmd('Sélection temporaire', 'selectAdd', () => { this.view.additiveSelect = !this.view.additiveSelect; this.renderSide(); });
+        // 3D Builder's "Temporary selection": switches between single and additive selection.
+        const b = cmd('Temporary selection', 'selectAdd', () => { this.view.additiveSelect = !this.view.additiveSelect; this.renderSide(); });
         b.classList.toggle('on', this.view.additiveSelect);
         b.setAttribute('aria-pressed', String(this.view.additiveSelect));
         return b;
       })(),
-      h('h3', {}, 'Éléments'),
+      h('h3', {}, 'Items'),
       h('div', { class: 'items' },
         ...this.doc.objects.map((o) => h('button', {
-          class: `item${this.doc.selection.has(o.id) ? ' on' : ''}`, title: o.name,
+          class: `item${this.doc.selection.has(o.id) ? ' on' : ''}`, title: o.name, 'data-no-i18n': '',
           onclick: (e: MouseEvent) => { this.doc.select([o.id], e.ctrlKey || e.shiftKey || this.view.additiveSelect); this.view.focusObject(o.id); },
         },
           h('img', { src: this.view.thumbnail(o), alt: '' }),
-          isValid(o) ? null : h('span', { class: 'bad', title: 'Objet non valide' }, '!'),
+          isValid(o) ? null : h('span', { class: 'bad', title: tr('Invalid object') }, '!'),
           h('span', { class: 'nm' }, o.name),
         )),
       ),
@@ -484,8 +484,8 @@ export class App {
     const tool = (m: GizmoMode, ico: string, label: string) =>
       h('button', { class: `tool${this.gizmo === m ? ' on' : ''}`, title: label, html: icon(ico, 22), onclick: () => { this.gizmo = m; this.renderTbar(); } });
     const unit = UNITS[this.prefs.unit];
-    // 3D Builder names the rotation angles Roulis, Tangage, Lacet (about X, Y, Z).
-    const names = this.gizmo === 'rotate' ? ['Roulis', 'Tangage', 'Lacet'] : ['X', 'Y', 'Z'];
+    // 3D Builder names the rotation angles Roll, Pitch, Yaw (about X, Y, Z).
+    const names = this.gizmo === 'rotate' ? ['Roll', 'Pitch', 'Yaw'] : ['X', 'Y', 'Z'];
     const vals = ['x', 'y', 'z'].map((axis, i) => {
       const input = h('input', { type: 'text', inputmode: 'decimal', 'data-axis': i, 'aria-label': names[i] });
       input.addEventListener('change', () => this.applyTbarValue(i, input.value));
@@ -494,18 +494,18 @@ export class App {
     });
     const unitLabel = this.gizmo === 'rotate' ? 'deg' : this.gizmo === 'scale' && this.scalePercent ? '%' : unit.short;
     this.tbar.replaceChildren(
-      tool('translate', 'move', 'Mouvement'),
+      tool('translate', 'move', 'Movement'),
       tool('rotate', 'rotate', 'Rotation'),
-      tool('scale', 'scale', 'Mise à l’échelle'),
+      tool('scale', 'scale', 'Scale'),
       ...vals,
       this.gizmo === 'scale'
         // As in 3D Builder, the unit of the scale values is a switch: size in the unit, or %.
-        ? h('button', { class: 'unit', title: 'Basculer entre taille et pourcentage', style: 'text-decoration:underline', onclick: () => { this.scalePercent = !this.scalePercent; this.renderTbar(); } }, unitLabel)
+        ? h('button', { class: 'unit', title: 'Toggle between size and percentage', style: 'text-decoration:underline', onclick: () => { this.scalePercent = !this.scalePercent; this.renderTbar(); } }, unitLabel)
         : h('span', { class: 'unit' }, unitLabel),
     );
     if (this.gizmo === 'rotate') {
       this.tbar.append(h('button', {
-        class: 'tool', title: 'Réinitialiser la rotation de l’objet (l’aligner sur les axes)', html: icon('resetRotation', 20),
+        class: 'tool', title: 'Reset the object\'s rotation (align it with the axes)', html: icon('resetRotation', 20),
         onclick: () => {
           this.doc.checkpoint();
           for (const o of this.doc.selected) this.doc.update(o.id, { rotation: [0, 0, 0] });
@@ -515,7 +515,7 @@ export class App {
     }
     if (this.gizmo === 'scale') {
       this.tbar.append(h('button', {
-        class: `tool${this.lockScale ? ' on' : ''}`, title: 'Verrouiller les proportions', html: icon(this.lockScale ? 'lock' : 'unlock', 20),
+        class: `tool${this.lockScale ? ' on' : ''}`, title: 'Lock proportions', html: icon(this.lockScale ? 'lock' : 'unlock', 20),
         onclick: () => { this.lockScale = !this.lockScale; this.renderTbar(); },
       }));
     }
@@ -578,7 +578,7 @@ export class App {
   toast(message: string, kind: 'info' | 'warn' | 'ok' = 'info', action?: { label: string; run: () => void }, sticky = false): HTMLElement {
     const el = h('div', { class: `toast ${kind}`, role: 'status' }, h('span', {}, message));
     if (action) el.append(h('button', { onclick: () => { el.remove(); action.run(); } }, action.label));
-    el.append(h('button', { class: 'x', title: 'Fermer', html: icon('close', 16), onclick: () => el.remove() }));
+    el.append(h('button', { class: 'x', title: 'Close', html: icon('close', 16), onclick: () => el.remove() }));
     this.toasts.append(el);
     if (!sticky) setTimeout(() => el.remove(), 6000);
     return el;
@@ -589,8 +589,8 @@ export class App {
     if (bad && !this.mode) {
       if (!this.invalidToast || !this.invalidToast.isConnected) {
         this.invalidToast = this.toast(
-          bad > 1 ? `${bad} objets ne sont pas valides (trous, faces inversées, auto-intersections…).` : 'Un objet n’est pas valide (trous, faces inversées, auto-intersections…).',
-          'warn', { label: 'Cliquez ici pour réparer', run: () => this.repair() }, true,
+          bad > 1 ? `${bad} objects are not valid (holes, flipped faces, self-intersections…).` : 'One object is not valid (holes, flipped faces, self-intersections…).',
+          'warn', { label: 'Click here to repair', run: () => this.repair() }, true,
         );
       }
     } else if (this.invalidToast) {
@@ -634,17 +634,17 @@ export class App {
       this.exitMode();
     };
     bar.append(
-      h('button', { class: 'act', html: `${icon('back', 22)}<span>Annuler</span>`, onclick: () => done(false) }),
+      h('button', { class: 'act', html: `${icon('back', 22)}<span>Cancel</span>`, onclick: () => done(false) }),
       ...(spec.noOk ? [] : [h('button', { class: 'act', html: `${icon('ok', 22)}<span>${spec.okLabel}</span>`, onclick: () => done(true) })]),
       h('span', { class: 'vsep' }),
     );
     this.mode = { spec, depth: this.doc.undoDepth, ctx };
     this.mode.cleanup = spec.build(ctx) ?? undefined;
     if (spec.history || ctx.history) {
-      // Annuler / Refaire inside the tool, on the right of the bar (3D Builder).
+      // Undo / Redo inside the tool, on the right of the bar (3D Builder).
       bar.append(h('span', { style: 'flex:1' }),
-        h('button', { class: 'act', title: 'Annuler (Ctrl+Z)', html: `${icon('undo', 22)}<span data-en="Undo">Annuler</span>`, onclick: () => this.modeUndo() }),
-        h('button', { class: 'act', title: 'Refaire (Ctrl+Y)', html: `${icon('redo', 22)}<span data-en="Redo">Refaire</span>`, onclick: () => this.modeRedo() }));
+        h('button', { class: 'act', title: 'Undo (Ctrl+Z)', html: `${icon('undo', 22)}<span data-fr="Annuler">Undo</span>`, onclick: () => this.modeUndo() }),
+        h('button', { class: 'act', title: 'Redo (Ctrl+Y)', html: `${icon('redo', 22)}<span>Redo</span>`, onclick: () => this.modeRedo() }));
     }
     this.top.replaceChildren(bar);
     // 3D Builder's help tip at the bottom right while some tools are open.
@@ -704,7 +704,7 @@ export class App {
   // --- commands: files -------------------------------------------------------------------------------
 
   newScene(): void {
-    if (this.doc.dirty && this.doc.objects.length && !confirm('Abandonner les modifications de la scène actuelle ?')) return;
+    if (this.doc.dirty && this.doc.objects.length && !confirm('Discard changes to the current scene?')) return;
     this.doc.reset();
     this.dropBackup();
     this.home.classList.add('hidden');
@@ -728,7 +728,7 @@ export class App {
     await this.busy(async () => {
       if (replace) {
         this.doc.reset(files[0].name.replace(/\.[^.]+$/, ''));
-        // The opened 3MF's metadata becomes the scene's ("À propos de ce modèle").
+        // The opened 3MF's metadata becomes the scene's ("About this model").
         if (/\.3mf$/i.test(files[0].name)) {
           try { Object.assign(this.doc.info, read3MFInfo(new Uint8Array(await files[0].arrayBuffer()))); } catch { /* unreadable metadata */ }
         }
@@ -762,10 +762,10 @@ export class App {
       this.doc.select(added);
       this.frameAll();
       void this.checkSelfIntersections(added);
-      // Formats without a unit (STL, OBJ, PLY, VRML): as 3D Builder, the « Unités du fichier » screen
+      // Formats without a unit (STL, OBJ, PLY, VRML): as 3D Builder, the "File units" screen
       // asks for the unit before the import is kept (mm preselected).
       if (added.length && files.some((f) => /\.(stl|obj|ply|wrl)$/i.test(f.name))) this.enterMode(MODES.importUnit);
-      else if (added.length && !this.doc.objects.some((o) => added.includes(o.id) && !isValid(o))) this.toast(`${added.length} objet(s) chargé(s).`, 'ok');
+      else if (added.length && !this.doc.objects.some((o) => added.includes(o.id) && !isValid(o))) this.toast(`${added.length} object(s) loaded.`, 'ok');
     });
   }
 
@@ -804,13 +804,13 @@ export class App {
 
   async save(format?: ExportFormat): Promise<void> {
     const fmt = format ?? '3mf';
-    // As 3D Builder: a warning before a format that loses data (unless « Ne plus afficher ce message »).
+    // As 3D Builder: a warning before a format that loses data (unless "Do not show this message again").
     if (fmt !== '3mf' && !this.prefs.hideFormatWarning) {
       const never = h('input', { type: 'checkbox' }) as HTMLInputElement;
-      this.dialog('Enregistrer', [
-        h('p', {}, 'Vous risquez de perdre des données si vous enregistrez dans ce format. Choisissez 3MF pour une meilleure compatibilité.'),
-        h('label', {}, never, ' Ne plus afficher ce message'),
-      ], [{ label: 'Continuer', primary: true, run: () => {
+      this.dialog('Save', [
+        h('p', {}, 'You may lose data if you save in this format. Choose 3MF for the best compatibility.'),
+        h('label', {}, never, ' Do not show this message again'),
+      ], [{ label: 'Continue', primary: true, run: () => {
         if (never.checked) {
           this.prefs.hideFormatWarning = true;
           try { localStorage.setItem('3dbr.prefs', JSON.stringify(this.prefs)); } catch { /* storage unavailable */ }
@@ -841,12 +841,12 @@ export class App {
 
   saveAs(): void {
     let fmt: ExportFormat = '3mf';
-    const name = h('input', { type: 'text', value: this.doc.name, style: 'width:100%;padding:6px' });
-    this.dialog('Enregistrer sous', [
-      h('fieldset', {}, h('legend', {}, 'Nom'), name),
+    const name = h('input', { type: 'text', value: tr(this.doc.name), style: 'width:100%;padding:6px' });
+    this.dialog('Save as', [
+      h('fieldset', {}, h('legend', {}, 'Name'), name),
       h('fieldset', {}, h('legend', {}, 'Format'),
         ...EXPORT_FORMATS.map((f) => h('label', {}, h('input', { type: 'radio', name: 'fmt', value: f.id, checked: f.id === '3mf', onchange: () => (fmt = f.id) }), f.label))),
-    ], [{ label: 'Enregistrer', primary: true, run: () => { this.doc.name = name.value.trim() || this.doc.name; void this.save(fmt); } }]);
+    ], [{ label: 'Save', primary: true, run: () => { this.doc.name = name.value.trim() || this.doc.name; void this.save(fmt); } }]);
   }
 
   // --- commands: objects -------------------------------------------------------------------------------
@@ -855,7 +855,7 @@ export class App {
   addPrimitive(kind: PrimitiveKind, at?: [number, number]): void {
     this.doc.checkpoint();
     const label = PRIMITIVES.find((p) => p.kind === kind)!.label;
-    const o = this.doc.addWorldMesh(makePrimitive(kind), { dropOnPlate: true, color: PRIMITIVE_COLORS[kind], name: `${currentLang() === 'en' ? toEnglish(label) : label}${this.doc.objects.length + 1}` });
+    const o = this.doc.addWorldMesh(makePrimitive(kind), { dropOnPlate: true, color: PRIMITIVE_COLORS[kind], name: `${tr(label)}${this.doc.objects.length + 1}` });
     this.home.classList.add('hidden');
     if (at) this.doc.update(o.id, { position: [at[0], at[1], o.position[2]] });
     this.doc.select([o.id]);
@@ -884,7 +884,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
   }
 
   /**
-   * As 3D Builder, Soustraire needs the selected object's box to overlap another object's box
+   * As 3D Builder, Subtract needs the selected object's box to overlap another object's box
    * (strictly: boxes that only touch do not count; the test is on boxes, not on the surfaces).
    */
   private overlapsOther(o: SceneObject): boolean {
@@ -913,7 +913,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     if (!sel.length) return;
     this.doc.checkpoint();
     const anchor = worldBounds(sel);
-    const ids = sel.map((o) => this.doc.addWorldMesh(worldMesh(o), { name: `${o.name} copie`, color: o.color, faceColors: o.faceColors, texture: o.texture, material: o.material }).id);
+    const ids = sel.map((o) => this.doc.addWorldMesh(worldMesh(o), { name: `${o.name} ${tr('copy')}`, color: o.color, faceColors: o.faceColors, texture: o.texture, material: o.material }).id);
     this.placeLeftOf(ids, anchor.min[0]);
     this.doc.select(ids);
   }
@@ -927,7 +927,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
 
   copy(): void {
     this.clipboard = this.doc.selected.map((o) => ({ mesh: worldMesh(o), color: o.color, name: o.name, faceColors: o.faceColors, texture: o.texture, material: o.material }));
-    this.toast('Objet copié dans le Presse-papiers.');
+    this.toast('Object copied to the clipboard.');
     this.refresh();
   }
 
@@ -1030,7 +1030,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     if (sel.length < 2) return;
     this.doc.checkpoint();
     // Each part keeps its colour, as in 3D Builder.
-    const g = this.doc.addWorldMesh(merged(sel.map(worldMesh)), { name: 'Groupe', color: sel[0].color, faceColors: partColors(sel), texture: partTextures(sel), material: sel[0].material });
+    const g = this.doc.addWorldMesh(merged(sel.map(worldMesh)), { name: 'Group', color: sel[0].color, faceColors: partColors(sel), texture: partTextures(sel), material: sel[0].material });
     this.doc.remove(sel.map((o) => o.id));
     this.doc.select([g.id]);
   }
@@ -1043,7 +1043,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     const label = shells(w.indices, w.positions.length / 3);
     let count = 0;
     for (let i = 0; i < label.length; i++) count = Math.max(count, label[i] + 1);
-    if (count < 2) return void this.toast('Cet objet ne contient qu’une seule partie.');
+    if (count < 2) return void this.toast('This object has only one part.');
     const parts: MeshData[] = [];
     for (let s = 0; s < count; s++) {
       const idx: number[] = [];
@@ -1065,8 +1065,8 @@ img{max-width:100%;max-height:100%;object-fit:contain}
   async boolean(op: 'union' | 'intersect' | 'subtract'): Promise<void> {
     const sel = this.doc.selected;
     if (!sel.length) return;
-    if (op === 'subtract' && sel.length !== 1) return void this.toast('Sélectionnez uniquement l’objet à soustraire : il sera retiré de tous les objets qu’il touche.', 'warn');
-    if (op === 'intersect' && sel.length !== 2) return void this.toast('Sélectionnez exactement deux objets.', 'warn');
+    if (op === 'subtract' && sel.length !== 1) return void this.toast('Select only the object to subtract: it will be removed from all objects it touches.', 'warn');
+    if (op === 'intersect' && sel.length !== 2) return void this.toast('Select exactly two objects.', 'warn');
     await this.busy(async () => {
       const colorsOf = (objs: SceneObject[], m: MeshData) => {
         const multi = objs.some((x) => x.faceColors || x.color !== objs[0].color);
@@ -1088,7 +1088,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
         const parts = list.filter((m): m is MeshData => !!m);
         const result = parts.length === 1 ? parts[0] : merged(parts);
         this.doc.checkpoint();
-        const o = this.doc.addWorldMesh(result, { name: parts.length === 1 ? sel[0].name : 'Groupe', color: sel[0].color, faceColors: colorsOf(sel, result), texture: textureOf(sel, result), material: sel[0].material });
+        const o = this.doc.addWorldMesh(result, { name: parts.length === 1 ? sel[0].name : 'Group', color: sel[0].color, faceColors: colorsOf(sel, result), texture: textureOf(sel, result), material: sel[0].material });
         this.doc.remove(sel.map((x) => x.id));
         this.doc.select([o.id]);
         return;
@@ -1097,7 +1097,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
         const result = await booleanAsync(worldMesh(sel[0]), worldMesh(sel[1]), 'intersect');
         this.doc.checkpoint();
         this.doc.remove(sel.map((x) => x.id));
-        if (result.indices.length < 3) { this.toast('Les deux objets n’ont aucune partie commune.', 'warn'); return; }
+        if (result.indices.length < 3) { this.toast('The two objects have no part in common.', 'warn'); return; }
         const ids = splitShells(result).map((p) => this.doc.addWorldMesh(p, { name: sel[0].name, color: sel[0].color, faceColors: colorsOf(sel, p), texture: textureOf(sel, p), material: sel[0].material }).id);
         this.doc.select(ids);
         return;
@@ -1110,7 +1110,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
         return [0, 1, 2].every((k) => b.min[k] < tb.max[k] && tb.min[k] < b.max[k]);
       };
       const targets = this.doc.objects.filter((o) => o.id !== tool.id && overlaps(o));
-      if (!targets.length) return void this.toast('L’objet sélectionné ne touche aucun autre objet.', 'warn');
+      if (!targets.length) return void this.toast('The selected object does not touch any other object.', 'warn');
       const results: MeshData[][] = [];
       for (const t of targets) {
         const r = await booleanAsync(worldMesh(t), tw, 'subtract');
@@ -1148,21 +1148,21 @@ img{max-width:100%;max-height:100%;object-fit:contain}
       this.doc.emit();
       const sum = (k: keyof SolidRepairLog) => logs.reduce((a, l) => a + l[k], 0);
       const parts = [
-        sum('holesClosed') && `${sum('holesClosed')} trou(s) bouché(s)`,
-        sum('flipped') && `${sum('flipped')} face(s) réorientée(s)`,
-        sum('stitched') && `${sum('stitched')} sommet(s) cousu(s)`,
-        sum('nonManifoldSplit') && `${sum('nonManifoldSplit')} arête(s) non manifold corrigée(s)`,
-        sum('degenerateRemoved') + sum('duplicatesRemoved') && `${sum('degenerateRemoved') + sum('duplicatesRemoved')} face(s) parasite(s) supprimée(s)`,
-        sum('shellsRemoved') && `${sum('shellsRemoved')} fragment(s) supprimé(s)`,
-        sum('shellsInverted') && `${sum('shellsInverted')} coque(s) retournée(s)`,
-        sum('shellsMerged') && `${sum('shellsMerged')} pièce(s) imbriquée(s) fusionnée(s)`,
-        sum('selfIntersections') && `${sum('selfIntersections')} auto-intersection(s) résolue(s)`,
-      ].filter(Boolean);
+        sum('holesClosed') && `${sum('holesClosed')} hole(s) filled`,
+        sum('flipped') && `${sum('flipped')} face(s) reoriented`,
+        sum('stitched') && `${sum('stitched')} vertex(es) stitched`,
+        sum('nonManifoldSplit') && `${sum('nonManifoldSplit')} non-manifold edge(s) fixed`,
+        sum('degenerateRemoved') + sum('duplicatesRemoved') && `${sum('degenerateRemoved') + sum('duplicatesRemoved')} stray face(s) removed`,
+        sum('shellsRemoved') && `${sum('shellsRemoved')} fragment(s) removed`,
+        sum('shellsInverted') && `${sum('shellsInverted')} shell(s) flipped`,
+        sum('shellsMerged') && `${sum('shellsMerged')} nested part(s) merged`,
+        sum('selfIntersections') && `${sum('selfIntersections')} self-intersection(s) resolved`,
+      ].filter(Boolean).map((p) => tr(p as string));
       if (sum('selfIntersectionsLeft')) {
-        this.toast(`${sum('selfIntersectionsLeft')} auto-intersection(s) n’ont pas pu être résolues : le modèle a été conservé tel quel sur ce point.`, 'warn');
+        this.toast(`${sum('selfIntersectionsLeft')} self-intersection(s) could not be resolved: the model was left as is at those points.`, 'warn');
       }
-      if (stillBad) this.toast(`Réparation partielle : ${stillBad} objet(s) restent non valides. ${parts.join(', ')}`, 'warn');
-      else this.toast(parts.length ? `Objet réparé : ${parts.join(', ')}.` : 'Aucun défaut détecté.', 'ok');
+      if (stillBad) this.toast(`Partial repair: ${stillBad} object(s) remain invalid. ${parts.join(', ')}`, 'warn');
+      else this.toast(parts.length ? `Object repaired: ${parts.join(', ')}.` : 'No defects found.', 'ok');
     });
   }
 
@@ -1174,22 +1174,22 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     const sz = size(bounds(w));
     const k = UNITS[this.prefs.unit];
     const row = (a: string, b: string | number, bad = false) => h('div', { class: `row${bad ? ' bad' : ''}` }, h('span', {}, a), h('span', {}, String(b)));
-    this.dialog(`À propos de « ${o.name} »`, [
+    this.dialog(`About “${o.name}”`, [
       row('Dimensions', sz.map((v) => fmtNum(v / k.mm)).join(' × ') + ` ${k.short}`),
       row('Volume', `${fmtNum(Math.abs(r.volume) / 1000)} cm³`),
       row('Surface', `${fmtNum(surfaceArea(w) / 100)} cm²`),
       row('Triangles', r.triangles),
-      row('Sommets', r.vertices),
-      row('Coques', r.shells),
-      row('Bords ouverts', r.openEdges, r.openEdges > 0),
-      row('Trous', r.holes, r.holes > 0),
-      row('Arêtes non manifold', r.nonManifoldEdges, r.nonManifoldEdges > 0),
-      row('Faces mal orientées', r.flippedEdges, r.flippedEdges > 0),
-      row('Faces dégénérées', r.degenerateFaces, r.degenerateFaces > 0),
-      row('Faces en double', r.duplicateFaces, r.duplicateFaces > 0),
-      row('Auto-intersections', o.selfIntersections === undefined ? 'non vérifié' : o.selfIntersections, !!o.selfIntersections),
-      row('État', isValid(o) ? 'Valide' : 'À réparer', !isValid(o)),
-    ], isValid(o) ? [] : [{ label: 'Réparer', primary: true, run: () => this.repair() }]);
+      row('Vertices', r.vertices),
+      row('Shells', r.shells),
+      row('Open edges', r.openEdges, r.openEdges > 0),
+      row('Holes', r.holes, r.holes > 0),
+      row('Non-manifold edges', r.nonManifoldEdges, r.nonManifoldEdges > 0),
+      row('Misoriented faces', r.flippedEdges, r.flippedEdges > 0),
+      row('Degenerate faces', r.degenerateFaces, r.degenerateFaces > 0),
+      row('Duplicate faces', r.duplicateFaces, r.duplicateFaces > 0),
+      row('Self-intersections', o.selfIntersections === undefined ? 'not checked' : o.selfIntersections, !!o.selfIntersections),
+      row('Status', isValid(o) ? 'Valid' : 'Needs repair', !isValid(o)),
+    ], isValid(o) ? [] : [{ label: 'Repair', primary: true, run: () => this.repair() }]);
   }
 
   /** Display unit chosen in the settings. */
@@ -1221,28 +1221,28 @@ img{max-width:100%;max-height:100%;object-fit:contain}
   }
 
   private mirrorFlyout(): void {
-    const anchor = this.ribbon.querySelector<HTMLElement>('.rb[data-rb="Inverser"]');
+    const anchor = this.ribbon.querySelector<HTMLElement>('.rb[data-rb="Mirror"]');
     this.flyout(anchor, [
-      { label: 'Inverser en X', run: () => this.mirror(0) },
-      { label: 'Inverser en Y', run: () => this.mirror(1) },
-      { label: 'Inverser en Z', run: () => this.mirror(2) },
+      { label: 'Mirror X', run: () => this.mirror(0) },
+      { label: 'Mirror Y', run: () => this.mirror(1) },
+      { label: 'Mirror Z', run: () => this.mirror(2) },
     ]);
   }
 
   private gridFlyout(): void {
-    const anchor = this.ribbon.querySelector<HTMLElement>('.rb[data-rb="Grille"]');
+    const anchor = this.ribbon.querySelector<HTMLElement>('.rb[data-rb="Grid"]');
     const g = this.view.settings.grid;
     const set = (grid: ViewSettings['grid']) => { this.view.applySettings({ grid }); this.refresh(); };
     this.flyout(anchor, [
-      { label: 'Damier', on: g === 'checker', run: () => set('checker') },
-      { label: 'Lignes', on: g === 'lines', run: () => set('lines') },
-      { label: 'Aucune grille', on: g === 'none', run: () => set('none') },
+      { label: 'Checkerboard', on: g === 'checker', run: () => set('checker') },
+      { label: 'Lines', on: g === 'lines', run: () => set('lines') },
+      { label: 'No grid', on: g === 'none', run: () => set('none') },
     ]);
   }
 
   /**
    * OBJ: the text of its material library (.mtl): one of the files opened with it, or, as 3D Builder,
-   * asked for (Continuer to look for it, Ignorer to go on without materials).
+   * asked for (Continue to look for it, Ignore to go on without materials).
    */
   private async materialLibrary(f: File, all: File[]): Promise<string | undefined> {
     if (!/\.obj$/i.test(f.name)) return undefined;
@@ -1251,10 +1251,10 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     const wanted = lib.split(/[\\/]/).pop()!.toLowerCase();
     const mate = all.find((x) => x.name.toLowerCase() === wanted);
     if (mate) return mate.text();
-    const look = await new Promise<boolean>((resolve) => this.dialog('Fichier de matériaux', [
-      h('p', {}, 'Fichier de bibliothèque de matériaux obligatoire. Cliquez sur Ignorer pour continuer sans matériau ou sur Continuer pour rechercher le fichier :'),
+    const look = await new Promise<boolean>((resolve) => this.dialog('Material file', [
+      h('p', {}, 'Material library file required. Click Ignore to continue without materials, or Continue to look for the file:'),
       h('p', {}, h('b', {}, lib)),
-    ], [{ label: 'Continuer', primary: true, run: () => resolve(true) }, { label: 'Ignorer', run: () => resolve(false) }], () => resolve(false)));
+    ], [{ label: 'Continue', primary: true, run: () => resolve(true) }, { label: 'Ignore', run: () => resolve(false) }], () => resolve(false)));
     if (!look) return undefined;
     const [file] = await pickFiles('.mtl', false);
     return file ? file.text() : undefined;
@@ -1272,19 +1272,19 @@ img{max-width:100%;max-height:100%;object-fit:contain}
       if (out.has(key)) continue;
       let file = all.find((x) => x.name.toLowerCase() === key);
       if (!file) {
-        const look = await new Promise<boolean>((resolve) => this.dialog('Fichier de données', [
-          h('p', {}, 'Fichier de données binaires obligatoire. Cliquez sur le bouton Continuer pour rechercher le fichier obligatoire :'),
+        const look = await new Promise<boolean>((resolve) => this.dialog('Data file', [
+          h('p', {}, 'Binary data file required. Click Continue to look for the required file:'),
           h('p', {}, h('b', {}, wanted)),
-        ], [{ label: 'Continuer', primary: true, run: () => resolve(true) }, { label: 'Ignorer', run: () => resolve(false) }], () => resolve(false)));
+        ], [{ label: 'Continue', primary: true, run: () => resolve(true) }, { label: 'Ignore', run: () => resolve(false) }], () => resolve(false)));
         if (look) [file] = await pickFiles('.' + (wanted.split('.').pop() ?? 'bin'), false);
       }
-      if (!file) { this.toast(`« ${f.name} » n’a pas été ouvert : il lui manque ${wanted}.`, 'warn'); return null; }
+      if (!file) { this.toast(`“${f.name}” was not opened: ${wanted} is missing.`, 'warn'); return null; }
       out.set(key, new Uint8Array(await file.arrayBuffer()));
     }
     return out;
   }
 
-  /** A dialog; onDismiss runs when it is closed without one of its buttons (Annuler, click outside). */
+  /** A dialog; onDismiss runs when it is closed without one of its buttons (Cancel, click outside). */
   dialog(title: string, body: Node[], buttons: { label: string; primary?: boolean; run: () => void }[] = [], onDismiss?: () => void): void {
     let chosen = false;
     const close = () => { el.remove(); if (!chosen) onDismiss?.(); };
@@ -1295,16 +1295,16 @@ img{max-width:100%;max-height:100%;object-fit:contain}
         ...body,
         h('div', { class: 'btns' },
           ...buttons.map((b) => h('button', { class: b.primary ? 'primary' : '', onclick: () => { b.run(); close(); } }, b.label)),
-          h('button', { onclick: close }, buttons.length ? 'Annuler' : 'Fermer'),
+          h('button', { onclick: close }, buttons.length ? 'Cancel' : 'Close'),
         )));
     document.body.append(el);
   }
 
   /**
-   * 3D Builder's Paramètres: a panel next to the menu, each change applied at once: Unités (µm, mm /
-   * cm, po / pi, m), Mode Couleur de l'application, Alignement and Collision switches, the version
+   * 3D Builder's Settings: a panel next to the menu, each change applied at once: Units (µm, mm /
+   * cm, po / pi, m), the app's Color mode, the Snap and Collision switches, the version
    * and two Microsoft links (greyed out here). 3D Assembler adds the print bed size at the bottom (3D
-   * Builder takes it from the printer). À propos: link under the version (also Ctrl+B).
+   * Builder takes it from the printer). About: link under the version (also Ctrl+B).
    */
   private showSettings(): void {
     this.openDrawer();
@@ -1316,18 +1316,18 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     };
     const radio = (name: string, value: string, label: string, checked: boolean, run: () => void) =>
       h('label', { class: 'set-radio' }, h('input', { type: 'radio', name, value, checked, onchange: run }), label);
-    const unitShort: Record<Unit, string> = { micron: 'µm', mm: 'mm', cm: 'cm', inch: 'po', foot: 'pi', m: 'm' };
+    const unitShort: Record<Unit, string> = { micron: 'µm', mm: 'mm', cm: 'cm', inch: 'in', foot: 'ft', m: 'm' };
     const units = (['micron', 'mm', 'cm', 'inch', 'foot', 'm'] as Unit[]).map((u) => radio('set-unit', u, unitShort[u], this.prefs.unit === u, () => { this.prefs.unit = u; save(); }));
-    const themes = ([['system', 'Utiliser le paramètre système'], ['light', 'Clair'], ['dark', 'Foncé']] as const)
+    const themes = ([['system', 'Use system setting'], ['light', 'Light'], ['dark', 'Dark']] as const)
       .map(([id, label]) => radio('set-theme', id, label, this.prefs.theme === id, () => { this.prefs.theme = id; save(); }));
     // Language names stay in their own language.
-    const langs = ([['auto', 'Langue du système'], ['en', 'English'], ['fr', 'Français']] as const)
+    const langs = ([['auto', 'System language'], ['en', 'English'], ['fr', 'Français']] as const)
       .map(([id, label]) => radio('set-lang', id, label, this.prefs.lang === id, () => { this.prefs.lang = id; save(); }));
-    const sw = (label: string, on: boolean, run: (v: boolean) => void) => {
-      const state = h('span', {}, on ? 'Activé' : 'Désactivé');
-      const pill = h('button', { class: `switch${on ? ' on' : ''}`, role: 'switch', 'aria-checked': String(on), 'aria-label': label });
-      pill.addEventListener('click', () => { on = !on; pill.classList.toggle('on', on); pill.setAttribute('aria-checked', String(on)); state.textContent = on ? 'Activé' : 'Désactivé'; run(on); });
-      return h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, label), h('div', { class: 'set-switch' }, pill, state));
+    const sw = (label: string, on: boolean, run: (v: boolean) => void, fr?: string) => {
+      const state = h('span', {}, on ? 'On' : 'Off');
+      const pill = h('button', { class: `switch${on ? ' on' : ''}`, role: 'switch', 'aria-checked': String(on), 'aria-label': fr && currentLang() === 'fr' ? fr : label });
+      pill.addEventListener('click', () => { on = !on; pill.classList.toggle('on', on); pill.setAttribute('aria-checked', String(on)); state.textContent = on ? 'On' : 'Off'; run(on); });
+      return h('div', { class: 'set-block' }, h('div', { class: 'set-title', ...(fr ? { 'data-fr': fr } : {}) }, label), h('div', { class: 'set-switch' }, pill, state));
     };
     const bedIn = (k: keyof Bed, label: string) => {
       const input = h('input', { type: 'number', min: '10', step: '1', value: String(this.prefs.bed[k]), 'aria-label': label, style: 'width:64px' }) as HTMLInputElement;
@@ -1335,36 +1335,36 @@ img{max-width:100%;max-height:100%;object-fit:contain}
       input.addEventListener('keydown', (e) => e.stopPropagation());
       return h('label', { class: 'set-bed' }, label, input, 'mm');
     };
-    const panel = h('div', { class: 'settings-panel', role: 'dialog', 'aria-label': 'Paramètres' },
-      h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, 'Unités'), h('div', { class: 'set-units' }, ...units)),
-      h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, 'Langue'), ...langs),
-      h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, 'Mode Couleur de l’application'), ...themes),
-      sw('Alignement', this.prefs.align, (v) => { this.prefs.align = v; save(); }),
+    const panel = h('div', { class: 'settings-panel', role: 'dialog', 'aria-label': 'Settings' },
+      h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, 'Units'), h('div', { class: 'set-units' }, ...units)),
+      h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, 'Language'), ...langs),
+      h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, 'App color mode'), ...themes),
+      sw('Snap', this.prefs.align, (v) => { this.prefs.align = v; save(); }, 'Alignement'),
       sw('Collision', this.prefs.collision, (v) => { this.prefs.collision = v; save(); }),
-      h('div', { class: 'set-block' }, h('div', {}, `3D Assembler ${APP_VERSION}`), h('div', {}, 'Logiciel libre (MIT)'),
-        h('button', { class: 'set-link', onclick: () => this.showAbout() }, 'À propos'),
+      h('div', { class: 'set-block' }, h('div', {}, `3D Assembler ${APP_VERSION}`), h('div', {}, 'Free software (MIT)'),
+        h('button', { class: 'set-link', onclick: () => this.showAbout() }, 'About'),
         this.updateBlock()),
-      sw('Rechercher les mises à jour au démarrage', this.prefs.updateCheck, (v) => { this.prefs.updateCheck = v; save(); }),
-      h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, 'Plateau d’impression'), bedIn('x', 'Largeur'), bedIn('y', 'Profondeur'), bedIn('z', 'Hauteur')));
+      sw('Check for updates at startup', this.prefs.updateCheck, (v) => { this.prefs.updateCheck = v; save(); }),
+      h('div', { class: 'set-block' }, h('div', { class: 'set-title' }, 'Print bed'), bedIn('x', 'Width'), bedIn('y', 'Depth'), bedIn('z', 'Height')));
     this.viewEl.append(panel);
     // The panel closes with the menu.
     const obs = new MutationObserver(() => { if (this.drawer.classList.contains('hidden')) { panel.remove(); obs.disconnect(); } });
     obs.observe(this.drawer, { attributes: true, attributeFilter: ['class'] });
   }
 
-  /** « Rechercher les mises à jour »: asks GitHub for the latest release, on request only. */
+  /** "Check for updates": asks GitHub for the latest release, on request only. */
   private updateBlock(): HTMLElement {
     const out = h('div', { class: 'set-update', 'aria-live': 'polite' });
-    const btn = h('button', { class: 'set-link', onclick: () => void run() }, 'Rechercher les mises à jour') as HTMLButtonElement;
+    const btn = h('button', { class: 'set-link', onclick: () => void run() }, 'Check for updates') as HTMLButtonElement;
     const run = async () => {
       btn.disabled = true;
-      out.replaceChildren(h('span', {}, 'Recherche…'));
+      out.replaceChildren(h('span', {}, 'Checking…'));
       try {
         const u = await checkForUpdate();
-        if (!u.newer) out.replaceChildren(h('span', {}, `Vous avez la dernière version (${APP_VERSION}).`));
-        else out.replaceChildren(h('span', {}, `Version ${u.latest} disponible.`), ' ', this.updateAction(u));
+        if (!u.newer) out.replaceChildren(h('span', {}, `You have the latest version (${APP_VERSION}).`));
+        else out.replaceChildren(h('span', {}, `Version ${u.latest} is available.`), ' ', this.updateAction(u));
       } catch {
-        out.replaceChildren(h('span', {}, 'Impossible de joindre GitHub. Vérifiez la connexion.'));
+        out.replaceChildren(h('span', {}, 'Could not reach GitHub. Check your connection.'));
       } finally {
         btn.disabled = false;
       }
@@ -1376,36 +1376,36 @@ img{max-width:100%;max-height:100%;object-fit:contain}
   private updateAction(u: UpdateInfo): HTMLElement {
     const desktop = 'assemblerDesktop' in window;
     return h('button', { class: 'set-link', onclick: () => (desktop ? void this.installUpdate(u) : location.reload()) },
-      desktop ? 'Mettre à jour' : 'Recharger la page');
+      desktop ? 'Update' : 'Reload the page');
   }
 
   /** Downloads and installs the latest release through the desktop app (checked against its fingerprint). */
   private async installUpdate(u: UpdateInfo): Promise<void> {
     const bridge = (window as unknown as { assemblerDesktop?: { installUpdate?: () => Promise<string> } }).assemblerDesktop;
     if (!bridge?.installUpdate) { window.open(u.download, '_blank', 'noopener'); return; }
-    const wait = this.toast('Téléchargement de la mise à jour…', 'info', undefined, true);
+    const wait = this.toast('Downloading the update…', 'info', undefined, true);
     try {
       const r = await bridge.installUpdate();
       wait.remove();
-      if (r === 'opened') this.toast('Glissez 3D Assembler dans le dossier Applications pour remplacer l’ancienne version, puis rouvrez-le.', 'info', undefined, true);
-      else if (r === 'installing') this.toast('Installation… 3D Assembler va redémarrer.', 'info', undefined, true);
+      if (r === 'opened') this.toast('Drag 3D Assembler into the Applications folder to replace the old version, then open it again.', 'info', undefined, true);
+      else if (r === 'installing') this.toast('Installing… 3D Assembler will restart.', 'info', undefined, true);
     } catch {
       wait.remove();
-      this.toast('La mise à jour n’a pas pu être installée. Téléchargez-la depuis la page des versions.', 'warn', { label: 'Ouvrir la page', run: () => window.open(RELEASES_PAGE, '_blank', 'noopener') }, true);
+      this.toast('The update could not be installed. Download it from the releases page.', 'warn', { label: 'Open the page', run: () => window.open(RELEASES_PAGE, '_blank', 'noopener') }, true);
     }
   }
 
   /**
    * Check at startup (desktop app; the web version is always the latest): a banner like the repair
-   * one when a newer version exists, « Mettre à jour » installs it, the cross hides it for that version.
+   * one when a newer version exists, "Update" installs it, the cross hides it for that version.
    */
   private async startupUpdateCheck(): Promise<void> {
     if (!this.prefs.updateCheck || !('assemblerDesktop' in window)) return;
     try {
       const u = await checkForUpdate();
       if (!u.newer || this.prefs.skippedVersion === u.latest) return;
-      const el = this.toast(`Vous n’avez pas la dernière version de 3D Assembler (${u.latest} est disponible).`, 'warn', {
-        label: 'Mettre à jour',
+      const el = this.toast(`You don’t have the latest version of 3D Assembler (${u.latest} is available).`, 'warn', {
+        label: 'Update',
         run: () => void this.installUpdate(u),
       }, true);
       el.querySelector('.x')?.addEventListener('click', () => {
@@ -1421,7 +1421,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     this.view.dragOptions = { snap: this.prefs.align, collision: this.prefs.collision };
     // The rulers on the plate are drawn text: in the unit and language of the interface.
     const u = UNITS[this.prefs.unit];
-    this.view.setRulerUnit(currentLang() === 'en' ? toEnglish(u.short) : u.short, u.mm);
+    this.view.setRulerUnit(tr(u.short), u.mm);
   }
 
   private applyTheme(): void {
@@ -1431,23 +1431,23 @@ img{max-width:100%;max-height:100%;object-fit:contain}
 
   private showHelp(): void {
     const li = (t: string) => h('li', { style: 'margin:6px 0' }, t);
-    this.dialog('Prise en main', [h('ul', { style: 'padding-left:18px;line-height:1.5' },
-      li('Insérer : ajoutez une forme ou importez un fichier (3MF, STL, OBJ, PLY, glTF, VRML). Vous pouvez aussi glisser-déposer des fichiers.'),
-      li('Cliquez sur un objet pour le sélectionner, glissez-le pour le déplacer sur le plateau. Ctrl+clic pour une sélection multiple.'),
-      li('Clic gauche dans le vide + glisser : tourner la vue. Clic droit : déplacer la vue. Molette : zoom.'),
-      li('La barre du bas règle la position, la rotation et la taille au millimètre près.'),
-      li('Un objet rouge n’est pas valide : utilisez Réparer avant de l’imprimer.'),
-      li('Raccourcis : Ctrl+Z / Ctrl+Y, Suppr, Ctrl+C / X / V, Ctrl+D, Ctrl+A, Échap.'),
+    this.dialog('Getting started', [h('ul', { style: 'padding-left:18px;line-height:1.5' },
+      li('Insert: add a shape or import a file (3MF, STL, OBJ, PLY, glTF, VRML). You can also drag and drop files.'),
+      li('Click an object to select it, drag it to move it on the plate. Ctrl+click to select several.'),
+      li('Left-click on empty space + drag: rotate the view. Right-click: pan the view. Wheel: zoom.'),
+      li('The bottom bar sets position, rotation and size to the millimeter.'),
+      li('A red object is not valid: use Repair before printing it.'),
+      li('Shortcuts: Ctrl+Z / Ctrl+Y, Del, Ctrl+C / X / V, Ctrl+D, Ctrl+A, Esc.'),
     )]);
   }
 
   private showAbout(): void {
-    this.dialog('À propos', [
-      h('p', {}, `3D Assembler ${APP_VERSION} : un outil libre pour préparer des modèles 3D avant l’impression, inspiré de Microsoft 3D Builder et pensé pour le remplacer. Le projet d’un passionné d’impression 3D, attristé par la disparition de ce logiciel.`),
-      h('p', {}, 'Logiciel libre et indépendant, sous licence MIT. Il n’est ni affilié à Microsoft Corporation, ni approuvé, ni soutenu par elle. Microsoft, Windows et 3D Builder sont des marques du groupe Microsoft. Le code est écrit de zéro et reproduit des comportements : il ne contient aucun code de Microsoft, ni copié ni traduit, ni aucun de ses modèles, textures ou images.'),
-      h('p', {}, h('a', { href: 'https://learn.microsoft.com/windows/whats-new/deprecated-features', target: '_blank', rel: 'noopener' }, 'Annonce de la fin de 3D Builder par Microsoft')),
-      h('p', { style: 'color:var(--text-dim)' }, 'Rendu three.js, opérations solides manifold-3d.'),
-      h('p', {}, h('button', { class: 'set-link', onclick: () => void this.showThirdParty() }, 'Licences des logiciels tiers')),
+    this.dialog('About', [
+      h('p', {}, `3D Assembler ${APP_VERSION}: a free tool for preparing 3D models before printing, inspired by Microsoft 3D Builder and designed to replace it. The project of a 3D printing enthusiast saddened by the discontinuation of that software.`),
+      h('p', {}, 'Free and independent software under the MIT license. It is not affiliated with, endorsed by, or supported by Microsoft Corporation. Microsoft, Windows and 3D Builder are trademarks of the Microsoft group of companies. The code is written from scratch and reproduces behaviors: it contains no Microsoft code, copied or translated, nor any of its models, textures or images.'),
+      h('p', {}, h('a', { href: 'https://learn.microsoft.com/windows/whats-new/deprecated-features', target: '_blank', rel: 'noopener' }, 'Microsoft\'s announcement of the end of 3D Builder')),
+      h('p', { style: 'color:var(--text-dim)' }, 'Rendering by three.js, solid operations by manifold-3d.'),
+      h('p', {}, h('button', { class: 'set-link', onclick: () => void this.showThirdParty() }, 'Third-party licenses')),
     ]);
   }
 
@@ -1461,7 +1461,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     } catch {
       text = 'https://github.com/bnoa/3D-Assembler/blob/main/public/third-party-licenses.txt';
     }
-    this.dialog('Licences des logiciels tiers', [
+    this.dialog('Third-party licenses', [
       h('pre', { style: 'max-height:60vh;overflow:auto;white-space:pre-wrap;font-size:12px;user-select:text' }, text),
     ]);
   }
@@ -1474,12 +1474,12 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     this.home.replaceChildren(h('div', { class: 'wrap' },
       h('div', { class: 'logo', html: `<img src="${import.meta.env.BASE_URL}icons/icon-192.png" alt="" width="64" height="64"><span><b>3D</b> Assembler</span>` }),
       h('div', { class: 'tiles' },
-        // As 3D Builder's home: En savoir plus (tall), Nouvelle scène, Ouvrir (wide), then recent files.
-        Object.assign(tile('En savoir plus', 'help', () => this.showHelp()), { className: 'tile tall' }),
-        tile('Nouvelle scène', 'newScene', () => this.newScene()),
-        tile('Ouvrir', 'open', () => this.openFiles(true), true),
+        // As 3D Builder's home: Learn more (tall), New scene, Open (wide), then recent files.
+        Object.assign(tile('Learn more', 'help', () => this.showHelp()), { className: 'tile tall' }),
+        tile('New scene', 'newScene', () => this.newScene()),
+        tile('Open', 'open', () => this.openFiles(true), true),
         Object.assign(tile('Cube', 'cube', () => this.addPrimitive('cube')), { className: 'tile starter' }),
-        Object.assign(tile('Sphère', 'sphere', () => this.addPrimitive('sphere')), { className: 'tile starter' }),
+        Object.assign(tile('Sphere', 'sphere', () => this.addPrimitive('sphere')), { className: 'tile starter' }),
       ),
     ));
     // As 3D Builder's home: the most recent files as tiles (opened as a new scene).
@@ -1487,7 +1487,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
       const tiles = this.home.querySelector('.tiles');
       if (!tiles) return;
       tiles.querySelectorAll('.recent').forEach((t) => t.remove());
-      // Cube and Sphère only stand in for the recent files until there are some.
+      // Cube and Sphere only stand in for the recent files until there are some.
       tiles.querySelectorAll<HTMLElement>('.starter').forEach((t) => (t.style.display = list.length ? 'none' : ''));
       for (const e of list.slice(0, 3)) {
         tiles.append(h('button', { class: 'tile recent', title: e.name, onclick: () => void this.openRecent(e.id, true) },
@@ -1500,13 +1500,13 @@ img{max-width:100%;max-height:100%;object-fit:contain}
   private async openRecent(id: string, replace: boolean): Promise<void> {
     const f = await recentFile(id);
     if (f) await this.importFiles([f], replace);
-    else this.toast('Ce fichier n’est plus disponible.', 'warn');
+    else this.toast('This file is no longer available.', 'warn');
   }
 
   /**
-   * 3D Builder's Ajouter panel: a flyout over the scene, title and close cross at the top; on the
-   * left, Récent (thumbnails without names, two columns, six at first, « plus » for the rest), a
-   * separator, then Charger l'objet, Charger l'image, Caméra. (3D Builder's online library, no
+   * 3D Builder's Add panel: a flyout over the scene, title and close cross at the top; on the
+   * left, Recent (thumbnails without names, two columns, six at first, "more" for the rest), a
+   * separator, then Load object, Load image, Camera. (3D Builder's online library, no
    * longer served, is left out.)
    */
   async addPanel(): Promise<void> {
@@ -1516,27 +1516,27 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     const item = (e: (typeof list)[number]) => h('button', { class: 'recent-item', title: e.name, 'aria-label': e.name, onclick: () => { close(); void this.openRecent(e.id, false); } },
       e.thumb ? h('img', { src: e.thumb, alt: '' }) : h('span', { html: icon('open', 32) }));
     const grid = h('div', { class: 'recent-grid' }, ...list.slice(0, 6).map(item));
-    const more = list.length > 6 ? h('button', { class: 'add-more', onclick: () => { grid.replaceChildren(...list.map(item)); more!.remove(); } }, 'plus') : null;
+    const more = list.length > 6 ? h('button', { class: 'add-more', onclick: () => { grid.replaceChildren(...list.map(item)); more!.remove(); } }, 'more') : null;
     const action = (label: string, ico: string, run: () => void) =>
       h('button', { class: 'add-action', onclick: () => { close(); run(); }, html: `${icon(ico, 22)}<span>${label}</span>` });
-    const el: HTMLElement = h('div', { class: 'add-flyout', role: 'dialog', 'aria-label': 'Ajouter' },
+    const el: HTMLElement = h('div', { class: 'add-flyout', role: 'dialog', 'aria-label': 'Add' },
       h('div', { class: 'add-head' },
-        h('h2', {}, 'Ajouter'),
-        h('button', { class: 'add-close', title: 'Fermer', 'aria-label': 'Fermer', html: icon('close', 22), onclick: close })),
+        h('h2', {}, 'Add'),
+        h('button', { class: 'add-close', title: 'Close', 'aria-label': 'Close', html: icon('close', 22), onclick: close })),
       h('div', { class: 'add-body' },
         h('div', { class: 'add-left' },
-          h('h3', {}, 'Récent'),
-          list.length ? grid : h('p', { class: 'add-empty' }, 'Aucun fichier récent.'),
+          h('h3', {}, 'Recent'),
+          list.length ? grid : h('p', { class: 'add-empty' }, 'No recent files.'),
           ...(more ? [more] : []),
           h('div', { class: 'add-sep' }),
-          action('Charger l’objet', 'open', () => void this.openFiles()),
-          action('Charger l’image', 'image', () => void pickFiles('.png,.jpg,.jpeg,.bmp,.gif,.webp').then((f) => (f.length ? this.importFiles(f) : undefined))),
-          action('Caméra', 'camera', () => void this.cameraDialog()))));
+          action('Load object', 'open', () => void this.openFiles()),
+          action('Load image', 'image', () => void pickFiles('.png,.jpg,.jpeg,.bmp,.gif,.webp').then((f) => (f.length ? this.importFiles(f) : undefined))),
+          action('Camera', 'camera', () => void this.cameraDialog()))));
     document.addEventListener('keydown', onKey, true);
     document.body.append(el);
   }
 
-  /** 3D Builder's "À propos de ce modèle": the 3MF metadata of the scene, saved with it. */
+  /** 3D Builder's "About this model": the 3MF metadata of the scene, saved with it. */
   modelInfoDialog(): void {
     const info = this.doc.info;
     const field = (label: string, key: keyof typeof info, multi = false) => {
@@ -1546,10 +1546,10 @@ img{max-width:100%;max-height:100%;object-fit:contain}
       return h('label', { style: 'display:block;margin-bottom:10px' }, h('div', {}, label), input);
     };
     const body = h('div', {},
-      field('Titre', 'title'), field('Concepteur', 'designer'), field('Copyright', 'copyright'),
-      field('Termes du contrat de licence', 'licenseTerms'), field('Description', 'description', true));
-    this.dialog('À propos de ce modèle', [body], [{
-      label: 'Mettre à jour', primary: true, run: () => {
+      field('Title', 'title'), field('Designer', 'designer'), field('Copyright', 'copyright'),
+      field('License terms', 'licenseTerms'), field('Description', 'description', true));
+    this.dialog('About this model', [body], [{
+      label: 'Update', primary: true, run: () => {
         body.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-key]').forEach((el) => { info[el.dataset.key as keyof typeof info] = el.value; });
         this.doc.dirty = true;
         this.refresh();
@@ -1557,7 +1557,7 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     }]);
   }
 
-  /** 3D Builder's Caméra: a photo from the webcam, inserted like an image file. */
+  /** 3D Builder's Camera: a photo from the webcam, inserted like an image file. */
   private async cameraDialog(): Promise<void> {
     const photo = await this.capturePhoto();
     if (photo) void this.importFiles([new File([photo], 'Photo.png', { type: 'image/png' })]);
@@ -1573,15 +1573,15 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: true });
     } catch {
-      this.toast('Aucune caméra accessible.', 'warn');
+      this.toast('No camera available.', 'warn');
       return resolve(null);
     }
     let taken = false;
     const video = h('video', { autoplay: true, playsinline: true, style: 'width:100%;background:#000' }) as HTMLVideoElement;
     video.srcObject = stream;
     const stop = () => stream.getTracks().forEach((t) => t.stop());
-    this.dialog('Caméra', [video], [{
-      label: 'Prendre la photo', primary: true, run: () => {
+    this.dialog('Camera', [video], [{
+      label: 'Take photo', primary: true, run: () => {
         const c = document.createElement('canvas');
         c.width = video.videoWidth || 640;
         c.height = video.videoHeight || 480;
@@ -1600,19 +1600,19 @@ img{max-width:100%;max-height:100%;object-fit:contain}
     const item = (label: string, ico: string, fn: () => void) =>
       h('button', { onclick: () => { this.closeDrawer(); fn(); }, html: `${icon(ico, 22)}<span>${label}</span>` });
     this.drawer.replaceChildren(
-      h('button', { title: 'Fermer', html: icon('menu', 22), onclick: () => this.closeDrawer() }),
-      item('Nouvelle scène', 'newScene', () => this.newScene()),
-      item('Ouvrir', 'open', () => this.openFiles(true)),
-      item('Enregistrer', 'save', () => this.save()),
-      item('Enregistrer sous', 'saveAs', () => this.saveAs()),
+      h('button', { title: 'Close', html: icon('menu', 22), onclick: () => this.closeDrawer() }),
+      item('New scene', 'newScene', () => this.newScene()),
+      item('Open', 'open', () => this.openFiles(true)),
+      item('Save', 'save', () => this.save()),
+      item('Save as', 'saveAs', () => this.saveAs()),
       h('div', { class: 'gap' }),
-      item('Imprimer en 3D', 'print', () => { if (this.doc.objects.length) this.enterMode(MODES.print3d); }),
-      item('Imprimer sur papier', 'print', () => this.printPaper()),
+      item('3D print', 'print', () => { if (this.doc.objects.length) this.enterMode(MODES.print3d); }),
+      item('Print on paper', 'print', () => this.printPaper()),
       h('div', { class: 'gap' }),
-      item('À propos de ce modèle', 'info', () => this.modelInfoDialog()),
+      item('About this model', 'info', () => this.modelInfoDialog()),
       h('div', { class: 'push' }),
-      ...(this.installPrompt ? [item('Installer l’application', 'save', () => { void this.installPrompt?.prompt(); this.installPrompt = null; this.buildDrawer(); })] : []),
-      h('button', { onclick: () => this.showSettings(), html: `${icon('settings', 22)}<span>Paramètres</span>` }),
+      ...(this.installPrompt ? [item('Install the app', 'save', () => { void this.installPrompt?.prompt(); this.installPrompt = null; this.buildDrawer(); })] : []),
+      h('button', { onclick: () => this.showSettings(), html: `${icon('settings', 22)}<span>Settings</span>` }),
     );
   }
 

@@ -200,7 +200,7 @@ function cavityShell(cols: [number, number][][], minX: number, minY: number, cx:
 /** 3D Builder's hollow: the original surface plus the inward cavity shell, concatenated. */
 export function hollowMesh(mesh: MeshData, thickness: number): MeshData {
   const cav = hollowCavity(mesh, thickness);
-  if (!cav) throw new HollowError('Épaisseur trop grande pour cet objet : aucune cavité possible.');
+  if (!cav) throw new HollowError('Thickness too large for this object: no cavity possible.');
   const n = mesh.positions.length / 3;
   const pos = new Float32Array(mesh.positions.length + cav.positions.length);
   pos.set(mesh.positions);

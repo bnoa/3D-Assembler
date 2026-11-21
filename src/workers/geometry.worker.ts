@@ -1,5 +1,5 @@
 // Heavy geometry off the main thread: full repair (with wrap), the self-intersection check, and the
-// booleans (Fusionner, Définir une intersection, Soustraire) and Creux, so the interface keeps
+// booleans (Merge, Intersect, Subtract) and Hollow, so the interface keeps
 // responding on large models.
 import wasmUrl from 'manifold-3d/manifold.wasm?url';
 import { booleanPair, hollow, loadManifold } from '../geometry/csg';

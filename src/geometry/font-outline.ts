@@ -44,7 +44,7 @@ function readFace(dv: DataView, base: number, tag: (o: number) => string): { fon
   }
   const need = (t: string) => {
     const o = tables.get(t);
-    if (o === undefined) throw new FontFormatError(t === 'glyf' && tables.has('CFF ') ? 'Police CFF non prise en charge.' : `Table ${t} absente.`);
+    if (o === undefined) throw new FontFormatError(t === 'glyf' && tables.has('CFF ') ? 'CFF fonts are not supported.' : `Table ${t} missing.`);
     return o;
   };
   const head = need('head'), maxp = need('maxp'), hhea = need('hhea'), hmtx = need('hmtx');

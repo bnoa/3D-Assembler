@@ -1,4 +1,4 @@
-// "Ancrage" of 3D Builder's Measure tool (CMeasureTool): the point under the cursor jumps to a corner
+// "Snap" of 3D Builder's Measure tool (CMeasureTool): the point under the cursor jumps to a corner
 // of the triangle it lies on when closer than 0.06 inch (1.524 mm), otherwise onto one of its edges
 // when closer than 0.03 inch (0.762 mm). On the floor it snaps to the origin (0.06 in) or onto the
 // X or Y axis line (0.03 in). Fixed distances in world units, not pixels.
